@@ -155,6 +155,67 @@
   </div>
 </div>
 
+<!-- ===== 共通：本人情報の受け渡し（バトン） =====
+  仕様（2026-11-28 ユーザー決定）:
+  - 最初に入った画面が、名前・所属（登録店舗一覧／所属店）・管理者フラグを1回だけ取る。
+  - 各画面はその値を画面内に保持する。画面に表示しない項目も、この保持エリア（visible=false）に全部持つ。
+  - 画面を渡るときは sessionStorage 経由で次の画面へ受け渡す（②方式）。
+  - ポータルへ戻ってきたときは取り直さない（バトンがあればそのまま使う）。
+  - バトンが無い画面（直接開かれた等）は、その画面が自分で取ってバトンの起点になる。
+  - IDトークンとアクセス判定は受け渡さない（各画面・各GASが従来通り自分で確認する）。
+-->
+<div id="identityHolder" style="display:none" aria-hidden="true">
+  <input type="hidden" id="idhName" value="">
+  <input type="hidden" id="idhStores" value="">
+  <input type="hidden" id="idhHomeStoreId" value="">
+  <input type="hidden" id="idhStoreId" value="">
+  <input type="hidden" id="idhAdmin" value="">
+  <input type="hidden" id="idhAllowed" value="">
+</div>
+<script>
+var IdentityBaton = (function () {
+  var KEY = 'tenchoIdentityV1';
+  function read() {
+    try {
+      var raw = sessionStorage.getItem(KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return null;
+      if (!o.name && !(o.stores && o.stores.length)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function apply(o) {
+    if (!o) return;
+    function set(id, v) { var el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); }
+    set('idhName', o.name || '');
+    set('idhStores', (o.stores && o.stores.length) ? JSON.stringify(o.stores) : '');
+    set('idhHomeStoreId', o.homeStoreId || '');
+    set('idhStoreId', o.storeId || '');
+    set('idhAdmin', o.admin == null ? '' : String(!!o.admin));
+    set('idhAllowed', o.allowed == null ? '' : String(!!o.allowed));
+  }
+  function write(patch) {
+    var o = read() || {};
+    var k;
+    patch = patch || {};
+    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k]; }
+    if (o.stores && o.stores.length && !o.homeStoreId) {
+      var h = null;
+      for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
+      o.homeStoreId = (h || o.stores[0]).storeId || '';
+    }
+    if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
+    o.at = Date.now();
+    try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+    apply(o);
+    return o;
+  }
+  function setStore(storeId) { if (storeId) write({ storeId: storeId }); }
+  return { read: read, write: write, apply: apply, setStore: setStore };
+})();
+</script>
+
 <script>
 const LIFF_ID = '2012734423-JWdExkSG';
 const API_URL = 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec';
@@ -218,6 +279,15 @@ function fillStoreSel(){
 async function refreshStatus(){
   state = await api('getStatus', { store: selStore });
   if (state.storeId) selStore = state.storeId;
+  const baton = IdentityBaton.read();
+  if (baton && baton.stores && baton.stores.length) {
+    // バトンがあれば名前・店舗一覧は使い回す（取り直さない）
+    state.stores = baton.stores;
+    if (baton.name) state.name = baton.name;
+    if (baton.storeId) { state.storeId = baton.storeId; selStore = baton.storeId; }
+  } else {
+    IdentityBaton.write({ name: state.name || myName, stores: state.stores || [], storeId: state.storeId || '' });
+  }
   fillStoreSel();
   render();
 }
@@ -430,6 +500,7 @@ document.getElementById('btnDelete').addEventListener('click', async function(){
 
 document.getElementById('storeSel').addEventListener('change', async function(){
   selStore = document.getElementById('storeSel').value;
+  IdentityBaton.setStore(selStore);
   try { await refreshStatus(); showMsg('', true); }
   catch (e) { if (e && e.message === 'NO_ACCESS') return; showMsg(e.message, false); }
 });
@@ -440,8 +511,16 @@ document.getElementById('storeSel').addEventListener('change', async function(){
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     idToken = liff.getIDToken();
-    const profile = await liff.getProfile();
-    myName = profile.displayName || '';
+    const batonI = IdentityBaton.read();
+    if (batonI) {
+      IdentityBaton.apply(batonI);
+      myName = batonI.name || '';
+      if (batonI.storeId) selStore = batonI.storeId;
+    }
+    if (!myName) {
+      const profile = await liff.getProfile();
+      myName = profile.displayName || '';
+    }
     await refreshStatus();
   } catch (e) {
     if (e && e.message === 'NO_ACCESS') return;
