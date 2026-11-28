@@ -69,6 +69,67 @@
     <div class="note">ボタンを押すと外部ブラウザが開きます。そちらでダウンロードし、ファイル（shift.ics）を開くと、カレンダーに自分のシフトがまとめて入ります。</div>
   </div>
 </main>
+<!-- ===== 共通：本人情報の受け渡し（バトン） =====
+  仕様（2026-11-28 ユーザー決定）:
+  - 最初に入った画面が、名前・所属（登録店舗一覧／所属店）・管理者フラグを1回だけ取る。
+  - 各画面はその値を画面内に保持する。画面に表示しない項目も、この保持エリア（visible=false）に全部持つ。
+  - 画面を渡るときは sessionStorage 経由で次の画面へ受け渡す（②方式）。
+  - ポータルへ戻ってきたときは取り直さない（バトンがあればそのまま使う）。
+  - バトンが無い画面（直接開かれた等）は、その画面が自分で取ってバトンの起点になる。
+  - IDトークンとアクセス判定は受け渡さない（各画面・各GASが従来通り自分で確認する）。
+-->
+<div id="identityHolder" style="display:none" aria-hidden="true">
+  <input type="hidden" id="idhName" value="">
+  <input type="hidden" id="idhStores" value="">
+  <input type="hidden" id="idhHomeStoreId" value="">
+  <input type="hidden" id="idhStoreId" value="">
+  <input type="hidden" id="idhAdmin" value="">
+  <input type="hidden" id="idhAllowed" value="">
+</div>
+<script>
+var IdentityBaton = (function () {
+  var KEY = 'tenchoIdentityV1';
+  function read() {
+    try {
+      var raw = sessionStorage.getItem(KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return null;
+      if (!o.name && !(o.stores && o.stores.length)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function apply(o) {
+    if (!o) return;
+    function set(id, v) { var el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); }
+    set('idhName', o.name || '');
+    set('idhStores', (o.stores && o.stores.length) ? JSON.stringify(o.stores) : '');
+    set('idhHomeStoreId', o.homeStoreId || '');
+    set('idhStoreId', o.storeId || '');
+    set('idhAdmin', o.admin == null ? '' : String(!!o.admin));
+    set('idhAllowed', o.allowed == null ? '' : String(!!o.allowed));
+  }
+  function write(patch) {
+    var o = read() || {};
+    var k;
+    patch = patch || {};
+    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k]; }
+    if (o.stores && o.stores.length && !o.homeStoreId) {
+      var h = null;
+      for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
+      o.homeStoreId = (h || o.stores[0]).storeId || '';
+    }
+    if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
+    o.at = Date.now();
+    try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+    apply(o);
+    return o;
+  }
+  function setStore(storeId) { if (storeId) write({ storeId: storeId }); }
+  return { read: read, write: write, apply: apply, setStore: setStore };
+})();
+</script>
+
 <script>
   var LIFF_ID = '2012734423-APRgg27M';
   var API_URL = 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec';
@@ -117,7 +178,15 @@
       await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn()) { document.getElementById('periodLabel').textContent = 'LINEログインへ移動します…'; liff.login(); return; }
       idToken = liff.getIDToken();
-      try { var profile = await liff.getProfile(); displayName = profile ? profile.displayName : ''; } catch (e) { }
+      var batonR = IdentityBaton.read();
+      if (batonR) {
+        IdentityBaton.apply(batonR);
+        displayName = batonR.name || '';
+        if (batonR.storeId) storeId = batonR.storeId;
+      }
+      if (!displayName) {
+        try { var profile = await liff.getProfile(); displayName = profile ? profile.displayName : ''; } catch (e) { }
+      }
       await load('');
       status.style.display = 'none';
       document.getElementById('content').style.display = 'block';
@@ -138,6 +207,14 @@
     roster = res.data;
     currentKey = roster.periodKey;
     storeId = roster.storeId || storeId;
+    var batonR2 = IdentityBaton.read();
+    if (batonR2 && batonR2.stores && batonR2.stores.length) {
+      // バトンがあれば店舗一覧は使い回す（取り直さない）
+      roster.stores = batonR2.stores;
+      if (batonR2.storeId) { roster.storeId = batonR2.storeId; storeId = batonR2.storeId; }
+    } else {
+      IdentityBaton.write({ name: displayName, stores: roster.stores || [], storeId: roster.storeId || '' });
+    }
     fillStoreSel(roster);
     if (onlyMe) { await loadMine(); renderMine(); } else { render(); }
   }
@@ -242,6 +319,7 @@
 
   document.getElementById('storeSel').addEventListener('change', async function () {
     storeId = document.getElementById('storeSel').value;
+    IdentityBaton.setStore(storeId);
     try { await load(''); } catch (e) { if (e && e.message === 'NO_ACCESS') return; alert('読み込めませんでした：' + (e.message || e)); }
   });
 
