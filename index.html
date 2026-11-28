@@ -109,6 +109,67 @@
   </div>
 </footer>
 
+<!-- ===== 共通：本人情報の受け渡し（バトン） =====
+  仕様（2026-11-28 ユーザー決定）:
+  - 最初に入った画面が、名前・所属（登録店舗一覧／所属店）・管理者フラグを1回だけ取る。
+  - 各画面はその値を画面内に保持する。画面に表示しない項目も、この保持エリア（visible=false）に全部持つ。
+  - 画面を渡るときは sessionStorage 経由で次の画面へ受け渡す（②方式）。
+  - ポータルへ戻ってきたときは取り直さない（バトンがあればそのまま使う）。
+  - バトンが無い画面（直接開かれた等）は、その画面が自分で取ってバトンの起点になる。
+  - IDトークンとアクセス判定は受け渡さない（各画面・各GASが従来通り自分で確認する）。
+-->
+<div id="identityHolder" style="display:none" aria-hidden="true">
+  <input type="hidden" id="idhName" value="">
+  <input type="hidden" id="idhStores" value="">
+  <input type="hidden" id="idhHomeStoreId" value="">
+  <input type="hidden" id="idhStoreId" value="">
+  <input type="hidden" id="idhAdmin" value="">
+  <input type="hidden" id="idhAllowed" value="">
+</div>
+<script>
+var IdentityBaton = (function () {
+  var KEY = 'tenchoIdentityV1';
+  function read() {
+    try {
+      var raw = sessionStorage.getItem(KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return null;
+      if (!o.name && !(o.stores && o.stores.length)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function apply(o) {
+    if (!o) return;
+    function set(id, v) { var el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); }
+    set('idhName', o.name || '');
+    set('idhStores', (o.stores && o.stores.length) ? JSON.stringify(o.stores) : '');
+    set('idhHomeStoreId', o.homeStoreId || '');
+    set('idhStoreId', o.storeId || '');
+    set('idhAdmin', o.admin == null ? '' : String(!!o.admin));
+    set('idhAllowed', o.allowed == null ? '' : String(!!o.allowed));
+  }
+  function write(patch) {
+    var o = read() || {};
+    var k;
+    patch = patch || {};
+    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k]; }
+    if (o.stores && o.stores.length && !o.homeStoreId) {
+      var h = null;
+      for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
+      o.homeStoreId = (h || o.stores[0]).storeId || '';
+    }
+    if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
+    o.at = Date.now();
+    try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+    apply(o);
+    return o;
+  }
+  function setStore(storeId) { if (storeId) write({ storeId: storeId }); }
+  return { read: read, write: write, apply: apply, setStore: setStore };
+})();
+</script>
+
 <script>
   var LIFF_ID = '2012734423-wNqztLhN';
   var PRESETS = {"full":{"label":"全部OK","start":"08:30","end":"17:00"},"early":{"label":"早番OK","start":"08:30","end":"14:30"},"late":{"label":"遅番OK","start":"11:00","end":"17:00"}};
@@ -149,9 +210,17 @@
       setLoading('データ取得中…');
       var idToken = liff.getIDToken();
       if (!idToken) { setLoading('ログイン情報が取得できませんでした。LINEアプリから開き直してください。'); return; }
-      var profile = await liff.getProfile().catch(function () { return { displayName: '' }; });
+      var baton = IdentityBaton.read();
+      if (baton) {
+        IdentityBaton.apply(baton);
+        state.name = baton.name || '';
+        if (baton.storeId) state.storeId = baton.storeId;
+      }
+      if (!state.name) {
+        var profile = await liff.getProfile().catch(function () { return { displayName: '' }; });
+        state.name = profile.displayName || '';
+      }
       state.idToken = idToken;
-      state.name = profile.displayName || '';
       await loadData();
     } catch (e) {
       if (e && e.message === 'NO_ACCESS') return;
@@ -167,6 +236,15 @@
     $('footer').classList.add('hidden');
     var data = await api('getInitialData', { idToken: state.idToken, name: state.name, payload: JSON.stringify({ storeId: state.storeId }) });
     state.storeId = data.storeId || state.storeId;
+    var baton2 = IdentityBaton.read();
+    if (baton2 && baton2.stores && baton2.stores.length) {
+      // バトンがあれば名前・店舗一覧は使い回す（取り直さない）
+      data.stores = baton2.stores;
+      if (baton2.name) data.name = baton2.name;
+      if (baton2.storeId) { data.storeId = baton2.storeId; state.storeId = baton2.storeId; }
+    } else {
+      IdentityBaton.write({ name: data.name || state.name, stores: data.stores || [], storeId: data.storeId || '' });
+    }
     render(data);
   }
 
@@ -339,6 +417,7 @@
 
   $('storeSel').addEventListener('change', function () {
     state.storeId = $('storeSel').value;
+    IdentityBaton.setStore(state.storeId);
     loadData().catch(function (e) {
       if (e && e.message === 'NO_ACCESS') return;
       setLoading('読み込みに失敗しました：' + (e && e.message ? e.message : e));
