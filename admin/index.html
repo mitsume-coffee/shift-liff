@@ -29,6 +29,13 @@
   .tabs{display:flex; gap:8px; margin-bottom:14px;}
   .tab{flex:1; padding:11px 0; border-radius:10px; border:2px solid var(--olive); background:#fff;
        color:var(--olive); font-size:14px; font-weight:700; cursor:pointer;}
+  .emp-tools{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;}
+  .emp-check{font-size:14px; display:flex; align-items:center; gap:6px;}
+  .emp-check input{width:18px; height:18px;}
+  .emp-sort{display:flex; gap:6px;}
+  .tool-btn{display:inline-block; padding:6px 12px; border-radius:8px; border:1px solid #b9b4a4; color:#333; background:#fff; font-size:13px; font-weight:700; cursor:pointer;}
+  .tool-btn.on{background:#0A5A0B; color:#fff; border-color:#0A5A0B;}
+  .closing-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 10px; font-size:14px;}
   .tc-nav{display:flex; align-items:center; gap:10px; margin-bottom:12px;}
   .tc-nav button{flex:0 0 auto; width:44px; height:40px; border-radius:10px; border:1px solid var(--line); background:#fff; font-size:17px; cursor:pointer;}
   .tc-nav .tc-title{flex:1; text-align:center; font-size:16px; font-weight:800;}
@@ -151,6 +158,13 @@
     <!-- 従業員 -->
     <section id="secEmp" class="hidden">
       <div class="store-filter"><label>店舗</label><select class="store-sel" onchange="onFilterStoreChange(this.value)"></select></div>
+      <div class="emp-tools">
+        <label class="emp-check"><input type="checkbox" id="empShowRetired" onchange="onEmpShowRetired(this.checked)"> 含退社</label>
+        <div class="emp-sort">
+          <button type="button" id="empSortNo" class="tool-btn" onclick="setEmpSort('no')">No.順</button>
+          <button type="button" id="empSortDisp" class="tool-btn" onclick="setEmpSort('disp')">表示順</button>
+        </div>
+      </div>
       <div id="empList"></div>
       <button class="btn btn-add" onclick="openEmpEdit(null)">＋ 従業員を追加</button>
       <p class="note">LINEの紐付けは手入力しません。各アプリを開いたことがある人が「候補」に出るので、編集画面でタップして紐付けます。</p>
@@ -172,6 +186,7 @@
         <div class="tc-title" id="tcTitle">タイムカード照会</div>
         <button type="button" id="tcNext" onclick="shiftTcMonth(1)">▶</button>
       </div>
+      <div id="tcClosing" class="closing-bar"></div>
       <div id="tcList"><div class="loading">読み込み中…</div></div>
       <p class="note">全員分の打刻記録です。出社・退社は修正後の時刻（給与計算に使う方）で、実際に押した時刻と違う日は「打刻」の時刻も小さく出ます。</p>
     </section>
@@ -490,10 +505,31 @@ function backToMain(){
 
 /***** 従業員 一覧 *****/
 function typeLabel(t){ return t ? t : '種別未設定'; }
+function onEmpShowRetired(checked){ state.empShowRetired = !!checked; renderEmpList(); }
+function setEmpSort(mode){ state.empSort = mode; renderEmpList(); }
 function renderEmpList(){
   const box = $('empList');
   if (!state.employees.length) { box.innerHTML = '<div class="card">まだ登録がありません。</div>'; return; }
-  box.innerHTML = state.employees.map(function(e, i){
+  $('empSortNo').classList.toggle('on', state.empSort === 'no');
+  $('empSortDisp').classList.toggle('on', state.empSort !== 'no');
+  const todayStr = (function(){ const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
+  const view = state.employees.map(function(e, i){ return { e: e, i: i }; }).filter(function(v){
+    if (state.empShowRetired) return true;
+    return !(v.e.terminationDate && v.e.terminationDate <= todayStr); // 退社済みは「含退社」のときだけ出す
+  });
+  view.sort(function(a, b){
+    if (state.empSort === 'no') {
+      const an = a.e.employeeNo || 'ZZZZ', bn = b.e.employeeNo || 'ZZZZ';
+      return an < bn ? -1 : (an > bn ? 1 : 0);
+    }
+    const ao = a.e.dispOrder === '' ? 9999 : Number(a.e.dispOrder), bo = b.e.dispOrder === '' ? 9999 : Number(b.e.dispOrder);
+    if (ao !== bo) return ao - bo;
+    const an2 = a.e.employeeNo || 'ZZZZ', bn2 = b.e.employeeNo || 'ZZZZ';
+    return an2 < bn2 ? -1 : (an2 > bn2 ? 1 : 0);
+  });
+  if (!view.length) { box.innerHTML = '<div class="card">表示できる従業員がいません。「含退社」にチェックすると退社した人も表示されます。</div>'; return; }
+  box.innerHTML = view.map(function(v){
+    const e = v.e, i = v.i;
     const badges = '<span class="badge type">' + esc(typeLabel(e.type)) + '</span>' +
       ((e.roll === 'Admin' || e.roll === 'admin') ? '<span class="badge scope">Admin（全社管理）</span>' :
         (e.roll === 'Manager' ? '<span class="badge scope">Manager（' + esc(e.belongStore || '管理店舗未設定') + '）</span>' : '')) +
@@ -859,6 +895,7 @@ async function loadTimecard(){
   try {
     const data = await callApi('getTimecard', { payload: JSON.stringify({ month: state.tcMonth, storeId: state.filterStore }) });
     state.tcLoaded = true;
+    renderClosing(data);
     renderTimecard(data);
   } catch (e) {
     $('tcList').innerHTML = '<div class="card">読み込みに失敗しました: ' + esc(e.message) + '</div>';
@@ -873,6 +910,57 @@ function shiftTcMonth(delta){
   const d = new Date(Number(p[0]), Number(p[1]) - 1 + delta, 1);
   state.tcMonth = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
   loadTimecard();
+}
+function monthEndOf_(ym){
+  const p = ym.split('-');
+  const d = new Date(Number(p[0]), Number(p[1]), 0);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function prevMonthEndOf_(dateStr){
+  const p = dateStr.split('-');
+  const d = new Date(Number(p[0]), Number(p[1]) - 1, 0);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function renderClosing(data){
+  const box = $('tcClosing');
+  state.closingStoreId = data.closingStoreId || '';
+  state.closedThrough = data.closedThrough || '';
+  if (!state.closingStoreId) {
+    box.innerHTML = '<span class="note">締め／リオープンは、店舗セレクタで店舗を選んでから操作してください。</span>';
+    return;
+  }
+  const closed = state.closedThrough;
+  const end = monthEndOf_(state.tcMonth);
+  const thisClosed = closed && end <= closed;
+  let html = '<span>締日: <b>' + (closed ? esc(closed) + ' まで締め済み' : '未締め') + '</b></span>';
+  if (thisClosed) {
+    html += '<button type="button" class="tool-btn" onclick="doReopen()">この月をリオープン</button>';
+  } else {
+    html += '<button type="button" class="tool-btn" onclick="doClose()">この月を締める</button>';
+    if (closed) html += '<button type="button" class="tool-btn" onclick="doReopen()">締めを1か月戻す</button>';
+  }
+  box.innerHTML = html;
+}
+function doClose(){
+  const end = monthEndOf_(state.tcMonth);
+  if (!confirm(state.tcMonth.replace('-', '年') + '月を締めます（締日: ' + end + '）。\n締めた日以前は、スタッフ本人がタイムカードを編集・削除できなくなります。よろしいですか？')) return;
+  applyClosing(end);
+}
+function doReopen(){
+  const closed = state.closedThrough;
+  if (!closed) return;
+  const back = prevMonthEndOf_(closed);
+  if (!confirm('リオープンします。締日を ' + back + ' までに戻します。\n（' + closed.slice(0, 7).replace('-', '年') + '月が再び編集できるようになります）よろしいですか？')) return;
+  applyClosing(back);
+}
+async function applyClosing(value){
+  try {
+    const data = await callApi('setClosing', { payload: JSON.stringify({ storeId: state.closingStoreId, closedThrough: value }) });
+    state.closedThrough = data.closedThrough || '';
+    showMsg('締日を ' + (state.closedThrough ? state.closedThrough + ' まで' : '未締め') + ' に変更しました。', true);
+    state.tcLoaded = false;
+    loadTimecard();
+  } catch (e) { showMsg('締めの変更に失敗しました: ' + e.message); }
 }
 function renderTimecard(data){
   const box = $('tcList');
