@@ -201,15 +201,32 @@ var IdentityBaton = (function () {
     document.getElementById('splashGo').addEventListener('click', function(){
       location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
     });
-    document.getElementById('splashClose').addEventListener('click', function(){
-      // LIFFとして開かれている場合はそのまま閉じる（isInClient は直接URLの
-    // ページでは false になることがあるので、判定せずにまず呼ぶ）
-    try { if (window.liff && liff.closeWindow) liff.closeWindow(); } catch (e) {}
+        document.getElementById('splashClose').addEventListener('click', function(){
+      // LIFFとして開かれている場合はそのまま閉じる
+      try { if (window.liff && liff.closeWindow) liff.closeWindow(); } catch (e) {}
+      try { window.open('', '_self'); } catch (e) {}
       try { window.close(); } catch (e) {}
-    // 直接URLで開かれたページ（LIFF文脈でない）では closeWindow が効かない。
-    // その場合は LINE 本体のトークタブへ遷移してブラウザを離れる。
-    setTimeout(function(){ location.replace('https://line.me/R/nv/chat'); }, 600);
+      // 直接URLで開かれたページはページ側からは閉じられない（LINEの仕様）。
+      // 外部アプリを開く方式は iOS の確認ダイアログが出てしまうので使わず、
+      // ブラウザ自身の ✕ を案内する。
+      setTimeout(showCloseHint, 600);
     });
+  }
+  function showCloseHint(){
+    const btn = document.getElementById('splashClose');
+    if (btn) {
+      btn.textContent = '右上の ✕ を押して閉じてください';
+      btn.style.color = '#b00020';
+      btn.style.borderColor = '#b00020';
+      btn.style.fontWeight = '700';
+    }
+    if (!document.getElementById('closeHintArrow')) {
+      const d = document.createElement('div');
+      d.id = 'closeHintArrow';
+      d.textContent = '✕ はこちら ↗';
+      d.style.cssText = 'position:fixed;top:64px;right:10px;z-index:1001;background:#fff;color:#b00020;border:2px solid #b00020;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+      document.body.appendChild(d);
+    }
   }
 
   // 下の階層に残っていたスプラッシュが再び見えたとき（例: タイムカードを
