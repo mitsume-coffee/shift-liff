@@ -126,7 +126,7 @@
 
     <!-- 管理ポータル -->
     <section id="secPortal">
-      <div class="menu-btn blue" onclick="showView('timecard')"><span class="t">タイムカード</span><span class="d">全員分の打刻を見る</span></div>
+      <div class="menu-btn blue" onclick="showView('timecard')"><span class="t">タイムカード照会</span><span class="d">全員分の打刻を見る</span></div>       <div class="menu-btn wine" onclick="showView('reports')"><span class="t">壊れ物報告</span><span class="d">報告の一覧と対応状況を見る</span></div>
       <div class="menu-btn green" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（所属店舗・管理者）</span></div>
       <div class="menu-btn slate" onclick="showView('period')"><span class="t">期間</span><span class="d">シフト募集の期間（期間マスター）</span></div>
       <div class="menu-btn olive" onclick="showView('store')"><span class="t">店舗管理</span><span class="d">顧客・店舗ごとの設定、店舗の追加</span></div>
@@ -169,15 +169,15 @@
       <div class="store-filter"><label>店舗</label><select class="store-sel" onchange="onFilterStoreChange(this.value)"></select></div>
       <div class="tc-nav">
         <button type="button" id="tcPrev" onclick="shiftTcMonth(-1)">◀</button>
-        <div class="tc-title" id="tcTitle">タイムカード</div>
+        <div class="tc-title" id="tcTitle">タイムカード照会</div>
         <button type="button" id="tcNext" onclick="shiftTcMonth(1)">▶</button>
       </div>
       <div id="tcList"><div class="loading">読み込み中…</div></div>
       <p class="note">全員分の打刻記録です。出社・退社は修正後の時刻（給与計算に使う方）で、実際に押した時刻と違う日は「打刻」の時刻も小さく出ます。</p>
     </section>
 
-    <!-- 店舗管理 -->
-    <section id="secStore" class="hidden">
+    <!-- 壊れ物報告 --><section id="secReports" class="hidden"><div class="store-filter"><label>店舗</label><select class="store-sel" onchange="onFilterStoreChange(this.value)"></select></div><div id="reportsList"><div class="loading">読み込み中…</div></div><p class="note">スタッフの壊れ物報告の一覧です。対応が終わったら「対応済みにする」を押してください（報告シートのステータスに反映されます）。</p></section><!-- 店舗管理 -->
+    <!-- 店舗管理 --><section id="secStore" class="hidden">
       <div class="store-filter"><label>店舗</label><select class="store-sel" onchange="onFilterStoreChange(this.value)"></select></div>
       <div class="card" id="storeCustomer"></div>
       <div id="storeGroups"></div>
@@ -367,7 +367,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOL
 
 const state = { idToken:'', name:'', admin:null, employees:[], periods:[], settings:{}, candidates:[],
                 view:'portal', editEmp:null, editLineId:'', editPeriod:null, saving:false, map:null, marker:null,
-                tcMonth:'', tcLoaded:false,
+                tcMonth:'', tcLoaded:false, candidatesLoaded:false, candidatesLoading:false, reports:[], reportsLoading:false,
                 stores:[], customerName:'', customerId:'', homeStoreId:'S001', myScope:'',
                 currentStore:'', storeSettings:{}, filterStore:'', editPeriodStore:'' };
 
@@ -412,7 +412,7 @@ async function init(){
     const data = await callApi('getAdmin');
     state.admin = data.admin; state.employees = data.employees || [];
     state.periods = data.periods || []; state.settings = data.settings || {};
-    state.candidates = data.candidates || [];
+    // candidates は getCandidates で遅延取得する
     state.stores = data.stores || []; state.customerName = data.customerName || '';
     state.customerId = data.customerId || ''; state.homeStoreId = data.homeStoreId || 'S001';
     state.myScope = (data.admin && data.admin.scope) || '';
@@ -454,7 +454,7 @@ async function onFilterStoreChange(v){
   IdentityBaton.setStore(v || state.homeStoreId);
   document.querySelectorAll('.store-sel').forEach(function(sel){ sel.value = v; });
   await reloadData();
-  if (state.view === 'timecard') loadTimecard();
+  if (state.view === 'timecard') loadTimecard(); if (state.view === 'reports') loadReports();
 }
 async function reloadData(){
   try {
@@ -471,10 +471,10 @@ function showView(view){
   $('secPortal').classList.toggle('hidden', view !== 'portal');
   $('secEmp').classList.toggle('hidden', view !== 'emp');
   $('secPeriod').classList.toggle('hidden', view !== 'period');
-  $('secTimecard').classList.toggle('hidden', view !== 'timecard');
+  $('secTimecard').classList.toggle('hidden', view !== 'timecard'); $('secReports').classList.toggle('hidden', view !== 'reports');
   $('secStore').classList.toggle('hidden', view !== 'store');
   $('secShift').classList.toggle('hidden', view !== 'shift');
-  if (view === 'timecard' && !state.tcLoaded) loadTimecard();
+  if (view === 'timecard' && !state.tcLoaded) loadTimecard(); if (view === 'reports') loadReports();
   if (view === 'shift') renderShiftStores();
   window.scrollTo(0, 0);
 }
@@ -526,12 +526,12 @@ function openEmpEdit(index){
   $('empBirthday').value = e ? e.birthday : '';
   $('empEmploymentDate').value = e ? e.employmentDate : '';
   $('empTerminationDate').value = e ? e.terminationDate : '';
-  renderLinkBox(); renderCandList();
+  renderLinkBox(); renderCandList(); loadCandidates();
   $('viewMain').classList.add('hidden');
   $('viewEmpEdit').classList.remove('hidden');
   window.scrollTo(0, 0);
 }
-function fillBelongOptions(current){
+async function loadCandidates(){ if (state.candidatesLoaded || state.candidatesLoading) return; state.candidatesLoading = true; const box = $('empCandList'); if (box && !state.editLineId) box.innerHTML = '<div class="loading"><span class="spinner"></span>候補を読み込み中…</div>'; try { const data = await callApi('getCandidates'); state.candidates = data.candidates || []; state.candidatesLoaded = true; renderLinkBox(); renderCandList(); } catch (e) { if (box) box.innerHTML = '<p class="note">候補の読み込みに失敗しました: ' + esc(e.message) + '</p>'; } finally { state.candidatesLoading = false; } }function fillBelongOptions(current){
   const sel = $('empBelong');
   sel.innerHTML = '<option value="">（ブランク＝全社）</option>' + state.stores.map(function(s){
     return '<option value="' + esc(s.storeId) + '">' + esc(s.storeId + ' ' + s.name) + '</option>';
@@ -569,9 +569,9 @@ function pickCand(i){
   const c = $('empCandList')._list[i];
   if (!c) return;
   state.editLineId = c.userId;
-  renderLinkBox(); renderCandList();
+  renderLinkBox(); renderCandList(); loadCandidates();
 }
-function unlinkEmp(){ state.editLineId = ''; renderLinkBox(); renderCandList(); }
+function unlinkEmp(){ state.editLineId = ''; renderLinkBox(); renderCandList(); loadCandidates(); }
 
 async function saveEmp(){
   if (state.saving) return;
@@ -841,7 +841,7 @@ function collectHolidays(){
 }
 
 /***** タイムカード（全員分） *****/
-function fmtHours(min){ return (Math.round(min / 6) / 10).toString().replace(/\.0$/, ''); }
+async function loadReports(){ if (state.reportsLoading) return; state.reportsLoading = true; const box = $('reportsList'); box.innerHTML = '<div class="loading"><span class="spinner big"></span>読み込み中…</div>'; try { const data = await callApi('getReports', { payload: JSON.stringify({ storeId: state.filterStore }) }); state.reports = data.reports || []; renderReports(); } catch (e) { box.innerHTML = '<div class="card">読み込みに失敗しました: ' + esc(e.message) + '</div>'; } finally { state.reportsLoading = false; } }function renderReports(){ const box = $('reportsList'); if (!state.reports.length) { box.innerHTML = '<div class="card">報告はまだありません。</div>'; return; } box.innerHTML = state.reports.map(function(r, i){ const done = r.status === '対応済み'; const urg = r.urgency && r.urgency !== 'normal' && r.urgency !== '急がない' ? '<span class="badge retired">' + esc(r.urgency) + '</span>' : ''; const storeName = (state.stores.filter(function(s){ return s.storeId === r.storeId; })[0] || {}).name || ''; return '<div class="card">' + '<div class="emp-name">' + esc(r.category || '') + '：' + esc(r.item || '') + '</div>' + '<div class="emp-sub">' + esc(r.at || '') + '　報告者: ' + esc(r.reporter || '') + (storeName ? '　店: ' + esc(storeName) : '') + '　受付番号: ' + esc(r.number || '') + '</div>' + (r.detail ? '<div style="font-size:14px; margin-top:6px;">' + esc(r.detail) + '</div>' : '') + '<div style="margin-top:8px;">' + urg + (done ? '<span class="badge line-ok">対応済み</span>' : '<span class="badge retired">未対応</span>') + (r.photo ? ' <a href="' + esc(r.photo) + '" target="_blank" rel="noopener">写真を見る</a>' : '') + '</div>' + '<button class="mini-btn" style="border-color:#0A5A0B; color:#0A5A0B;" onclick="toggleReportStatus(' + i + ')">' + (done ? '未対応に戻す' : '対応済みにする') + '</button>' + '</div>'; }).join(''); }async function toggleReportStatus(i){ const r = state.reports[i]; if (!r || state.reportsLoading) return; const next = r.status === '対応済み' ? '未対応' : '対応済み'; try { await callApi('setReportStatus', { payload: JSON.stringify({ row: r.row, status: next }) }); r.status = next; renderReports(); showMsg('受付番号 ' + (r.number || '') + ' を「' + next + '」にしました。', true); } catch (e) { showMsg('ステータスの変更に失敗しました: ' + e.message); } }function fmtHours(min){ return (Math.round(min / 6) / 10).toString().replace(/\.0$/, ''); }
 function tcDow(dateStr){
   const names = ['日', '月', '火', '水', '木', '金', '土'];
   return names[new Date(dateStr + 'T00:00:00+09:00').getDay()];
