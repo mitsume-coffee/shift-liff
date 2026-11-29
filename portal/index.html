@@ -41,14 +41,24 @@
   .copy { font-size: 11px; color: #b3aea0; text-align: center; margin: 18px 0 10px; }
   .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #d8d8ce; border-top-color: #8a8a84; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 5px; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #splash { display: none; position: fixed; inset: 0; background: #fff; z-index: 999; align-items: center; justify-content: center; }
+  #splash { display: none; position: fixed; inset: 0; background: #fff; z-index: 999; align-items: center; justify-content: center; flex-direction: column; }
   html.splash-on #splash { display: flex; }
   #splash img { width: 340px; max-width: 86vw; }
+  #splashBtns { margin-top: 34px; display: flex; flex-direction: column; gap: 12px; width: 240px; max-width: 72vw; opacity: 0; visibility: hidden; transition: opacity .45s ease; }
+  #splashBtns.show { opacity: 1; visibility: visible; }
+  #splashBtns button { font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; padding: 13px 10px; cursor: pointer; }
+  #splashGo { background: #0A5A0B; color: #fff; border: none; }
+  #splashClose { background: #fff; color: #595959; border: 1.5px solid #c9c9c4; }
   @keyframes splashIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 </style>
 </head>
 <body>
-<div id="splash"><img src="giorno-logo.gif" alt="Giorno"></div>
+<div id="splash"><img src="giorno-logo.gif" alt="Giorno">
+  <div id="splashBtns">
+    <button type="button" id="splashGo">スタッフメニューへ</button>
+    <button type="button" id="splashClose">閉じる</button>
+  </div>
+</div>
 <div class="brand"><img src="Logo三ツ目2nd完成透過.png" alt="三ツ目珈琲"></div>
 <header>
   <h1>スタッフ用メニュー</h1>
@@ -182,6 +192,34 @@ var IdentityBaton = (function () {
     return 'こんばんは';
   }
 
+  // スプラッシュ後（ロゴ表示が終わる頃）にボタンを出す。
+  // 「スタッフメニューへ」= LIFFリンクへ進む／「閉じる」= 画面を閉じる。
+  function showSplashButtons(){
+    const box = document.getElementById('splashBtns');
+    if (!box || box.classList.contains('show')) return;
+    box.classList.add('show');
+    document.getElementById('splashGo').addEventListener('click', function(){
+      location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
+    });
+    document.getElementById('splashClose').addEventListener('click', function(){
+      try { if (window.liff && liff.isInClient && liff.isInClient()) { liff.closeWindow(); return; } } catch (e) {}
+      try { window.close(); } catch (e) {}
+    });
+  }
+
+  // 下の階層に残っていたスプラッシュが再び見えたとき（例: タイムカードを
+  // ✖️で閉じたら残っていたスプラッシュが表示される）への対応。
+  // スプラッシュ表示から時間が経っていれば、ボタンをすぐ出す。
+  function showButtonsIfSplashRemains(){
+    if (!document.documentElement.classList.contains('splash-on')) return;
+    const shownAt = window.__splashAt || 0;
+    if (Date.now() - shownAt >= 4000) showSplashButtons();
+  }
+  window.addEventListener('pageshow', showButtonsIfSplashRemains);
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') showButtonsIfSplashRemains();
+  });
+
   (async function(){
     const btn = document.getElementById('adminBtn');
     const desc = document.getElementById('adminBtnDesc');
@@ -189,6 +227,7 @@ var IdentityBaton = (function () {
     // バトンがあれば取り直さない（各アプリから戻ってきたときはここで終わる）
     const baton0 = IdentityBaton.read();
     if (baton0 && baton0.name) {
+      try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
       IdentityBaton.apply(baton0);
       document.documentElement.classList.remove('splash-on');
       greet.textContent = baton0.name + 'さん、' + greetingWord() + '。';
@@ -215,15 +254,24 @@ var IdentityBaton = (function () {
         document.documentElement.classList.add('splash-on');
         const shownAt = window.__splashAt || Date.now();
         const wait = Math.max(0, 5000 - (Date.now() - shownAt));
-        setTimeout(function(){
-          location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
-        }, wait);
+        let seenBefore = false;
+        try { seenBefore = !!sessionStorage.getItem('portalMenuSeen'); } catch (e) {}
+        if (seenBefore) {
+          // 一度メニューを開いたあとのスプラッシュでは自動で進まず、
+          // 「スタッフメニューへ」「閉じる」のボタンを出して選んでもらう
+          setTimeout(showSplashButtons, wait);
+        } else {
+          setTimeout(function(){
+            location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
+          }, wait);
+        }
         return;
       }
       document.documentElement.classList.remove('splash-on');
       desc.textContent = '店主・管理者用'; return;
     }
     document.documentElement.classList.remove('splash-on');
+    try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
     try {
       const idToken = liff.getIDToken() || '';
       // 名前取得と管理者判定は同時に走らせる（判定を名前待ちで遅らせない）
