@@ -202,8 +202,13 @@ var IdentityBaton = (function () {
       location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
     });
     document.getElementById('splashClose').addEventListener('click', function(){
-      try { if (window.liff && liff.isInClient && liff.isInClient()) { liff.closeWindow(); return; } } catch (e) {}
+      // LIFFとして開かれている場合はそのまま閉じる（isInClient は直接URLの
+    // ページでは false になることがあるので、判定せずにまず呼ぶ）
+    try { if (window.liff && liff.closeWindow) liff.closeWindow(); } catch (e) {}
       try { window.close(); } catch (e) {}
+    // 直接URLで開かれたページ（LIFF文脈でない）では closeWindow が効かない。
+    // その場合は LINE 本体のトークタブへ遷移してブラウザを離れる。
+    setTimeout(function(){ location.replace('https://line.me/R/nv/chat'); }, 600);
     });
   }
 
