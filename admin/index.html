@@ -127,7 +127,7 @@
     <!-- 管理ポータル -->
     <section id="secPortal">
       <div class="menu-btn blue" onclick="showView('timecard')"><span class="t">タイムカード照会</span><span class="d">全員分の打刻を見る</span></div>       <div class="menu-btn wine" onclick="showView('reports')"><span class="t">壊れ物報告</span><span class="d">報告の一覧と対応状況を見る</span></div>
-      <div class="menu-btn green" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（所属店舗・管理者）</span></div>
+      <div class="menu-btn green" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（ロール・管理店舗）</span></div>
       <div class="menu-btn slate" onclick="showView('period')"><span class="t">期間</span><span class="d">シフト募集の期間（期間マスター）</span></div>
       <div class="menu-btn olive" onclick="showView('store')"><span class="t">店舗管理</span><span class="d">顧客・店舗ごとの設定、店舗の追加</span></div>
       <div class="menu-btn purple" onclick="showView('shift')"><span class="t">シフトを作る</span><span class="d">店舗を選んで、AIの案を直して確定（準備中）</span></div>
@@ -232,22 +232,19 @@
       </div>
       <div class="two">
         <div><label class="flabel">並び順</label><input type="number" id="empDispOrder" inputmode="numeric"></div>
-        <div><label class="flabel">種別</label>
-          <select id="empType">
-            <option value="Parttime">パート・アルバイト</option>
-            <option value="FullTime">社員</option>
-            <option value="">（未設定）</option>
-          </select>
+        <div><label class="flabel">種別（雇用形態・自由入力）</label>
+          <input type="text" id="empType" placeholder="例：FullTime / Parttime / Owner">
         </div>
       </div>
       <label class="flabel">ロール</label>
       <select id="empRoll">
         <option value="">一般スタッフ</option>
-        <option value="admin">管理者（管理画面を使える）</option>
+        <option value="Admin">Admin（全社管理）</option>
+        <option value="Manager">Manager（店舗管理者）</option>
       </select>
-      <label class="flabel">所属店舗（管理者の権限の範囲）</label>
+      <label class="flabel">管理店舗（Manager のとき必須）</label>
       <select id="empBelong"></select>
-      <p class="note">管理者の場合：ブランク＝全社管理（全店舗OK）、店舗を選ぶとその店だけの店舗管理者になります。一般スタッフはブランクでOKです。</p>
+      <p class="note">Admin は全店舗が対象（管理店舗はブランク）。Manager は担当する店舗を必ず選んでください。一般スタッフはブランクでOKです。</p>
       <label class="flabel">誕生日（任意）</label>
       <input type="date" id="empBirthday">
       <div class="two">
@@ -492,18 +489,19 @@ function backToMain(){
 }
 
 /***** 従業員 一覧 *****/
-function typeLabel(t){ return t === 'FullTime' ? '社員' : (t === 'Parttime' ? 'パート' : '種別未設定'); }
+function typeLabel(t){ return t ? t : '種別未設定'; }
 function renderEmpList(){
   const box = $('empList');
   if (!state.employees.length) { box.innerHTML = '<div class="card">まだ登録がありません。</div>'; return; }
   box.innerHTML = state.employees.map(function(e, i){
     const badges = '<span class="badge type">' + esc(typeLabel(e.type)) + '</span>' +
-      (e.roll === 'admin' ? '<span class="badge scope">' + (e.belongStore ? '店舗管理者（' + esc(e.belongStore) + '）' : '全社管理') + '</span>' : '') +
+      ((e.roll === 'Admin' || e.roll === 'admin') ? '<span class="badge scope">Admin（全社管理）</span>' :
+        (e.roll === 'Manager' ? '<span class="badge scope">Manager（' + esc(e.belongStore || '管理店舗未設定') + '）</span>' : '')) +
       (e.lineId ? '<span class="badge line-ok">LINE登録済</span>' : '<span class="badge line-ng">LINE未登録</span>') +
       (e.terminationDate ? '<span class="badge retired">退職 ' + esc(e.terminationDate) + '</span>' : '');
     const sub = (e.storeName ? '店舗: ' + esc(e.storeName) + '　' : '') +
       (e.dispOrder !== '' ? '並び順 ' + e.dispOrder + '　' : '') +
-      (e.roll !== 'admin' && e.belongStore ? '所属: ' + esc(e.belongStore) + '　' : '') + badges;
+      badges;
     return '<div class="card row-item" onclick="openEmpEdit(' + i + ')">' +
       '<div class="grow"><div class="emp-name">' + esc(e.familyJ + ' ' + e.firstJ) + '</div>' +
       '<div class="emp-sub">' + sub + '</div></div><div class="chev">›</div></div>';
@@ -520,8 +518,8 @@ function openEmpEdit(index){
   $('empFamilyE').value = e ? e.familyE : '';
   $('empFirstE').value = e ? e.firstE : '';
   $('empDispOrder').value = e && e.dispOrder !== '' ? e.dispOrder : '';
-  $('empType').value = e && e.type ? e.type : 'Parttime';
-  $('empRoll').value = e && e.roll ? e.roll : '';
+  $('empType').value = e && e.type ? e.type : '';
+  $('empRoll').value = e && e.roll ? (e.roll === 'admin' ? 'Admin' : e.roll) : '';
   fillBelongOptions(e ? (e.belongStore || '') : '');
   $('empBirthday').value = e ? e.birthday : '';
   $('empEmploymentDate').value = e ? e.employmentDate : '';
@@ -533,7 +531,7 @@ function openEmpEdit(index){
 }
 async function loadCandidates(){ if (state.candidatesLoaded || state.candidatesLoading) return; state.candidatesLoading = true; const box = $('empCandList'); if (box && !state.editLineId) box.innerHTML = '<div class="loading"><span class="spinner"></span>候補を読み込み中…</div>'; try { const data = await callApi('getCandidates'); state.candidates = data.candidates || []; state.candidatesLoaded = true; renderLinkBox(); renderCandList(); } catch (e) { if (box) box.innerHTML = '<p class="note">候補の読み込みに失敗しました: ' + esc(e.message) + '</p>'; } finally { state.candidatesLoading = false; } }function fillBelongOptions(current){
   const sel = $('empBelong');
-  sel.innerHTML = '<option value="">（ブランク＝全社）</option>' + state.stores.map(function(s){
+  sel.innerHTML = '<option value="">（ブランク）</option>' + state.stores.map(function(s){
     return '<option value="' + esc(s.storeId) + '">' + esc(s.storeId + ' ' + s.name) + '</option>';
   }).join('');
   sel.value = current || '';
@@ -589,6 +587,8 @@ async function saveEmp(){
     lineId: state.editLineId
   };
   if (!payload.familyJ) { showMsg('姓を入れてください。'); return; }
+  if (payload.roll === 'Manager' && !payload.belongStore) { showMsg('Manager には管理店舗を選んでください。'); return; }
+  if (payload.roll !== 'Manager') payload.belongStore = '';
   setSaving(true, 'btnSaveEmp', '保存する');
   try {
     await callApi('saveEmployee', { payload: JSON.stringify(payload) });
