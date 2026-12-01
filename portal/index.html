@@ -153,9 +153,25 @@ var IdentityBaton = (function () {
   // 開いた人の名前（LINEプロフィール）であいさつを表示する。
   // 管理ボタンは、開いた人が管理者（従業員マスターのロール=admin）のときだけ有効になる。
   // 判定は管理API（サーバ側）で行い、失敗・対象外ならグレイアウトのまま。
+  // 表示だけは端末キャッシュ（localStorage）の前回判定で即時に行い、最新判定で上書きする。
   const PORTAL_LIFF_ID = '2012734423-1btygsyk';
   const ADMIN_API_URL = 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec';
   const REPORT_API_URL = 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec';
+
+  // 管理者判定の端末キャッシュ（localStorage、2026-12-01 本人決定）：
+  // 前回の判定結果で管理ボタンを即時に描き、裏で取り直した最新の判定で上書きする。
+  // 管理画面を開いた先でもサーバ側で判定し直すので、先に光らせても安全面は崩れない。
+  const ADMIN_CACHE_KEY = 'tenchoAdminCacheV1';
+  function readAdminCache(){
+    try {
+      const o = JSON.parse(localStorage.getItem(ADMIN_CACHE_KEY) || 'null');
+      if (!o || typeof o.admin !== 'boolean') return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function writeAdminCache(name, admin){
+    try { localStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify({ name: name || '', admin: !!admin, at: Date.now() })); } catch (e) { }
+  }
 
   function callCheckAdmin(idToken){
     return new Promise(function(resolve){
@@ -201,7 +217,7 @@ var IdentityBaton = (function () {
     document.getElementById('splashGo').addEventListener('click', function(){
       location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
     });
-        document.getElementById('splashClose').addEventListener('click', function(){
+    document.getElementById('splashClose').addEventListener('click', function(){
       // LIFFとして開かれている場合はそのまま閉じる
       try { if (window.liff && liff.closeWindow) liff.closeWindow(); } catch (e) {}
       try { window.open('', '_self'); } catch (e) {}
@@ -246,6 +262,21 @@ var IdentityBaton = (function () {
     const btn = document.getElementById('adminBtn');
     const desc = document.getElementById('adminBtnDesc');
     const greet = document.getElementById('greeting');
+    function paintAdmin(admin){
+      if (admin) {
+        btn.classList.remove('disabled');
+        desc.textContent = '店主・管理者用（従業員マスター・期間・店舗設定）';
+      } else {
+        btn.classList.add('disabled');
+        desc.textContent = '店主・管理者用';
+      }
+    }
+    // 端末キャッシュがあれば、前回の判定でまず描く（この後の最新判定で上書きされる）
+    const cache0 = readAdminCache();
+    if (cache0) {
+      if (cache0.name) greet.textContent = cache0.name + 'さん、' + greetingWord() + '。';
+      paintAdmin(cache0.admin);
+    }
     // バトンがあれば取り直さない（各アプリから戻ってきたときはここで終わる）
     const baton0 = IdentityBaton.read();
     if (baton0 && baton0.name) {
@@ -253,12 +284,8 @@ var IdentityBaton = (function () {
       IdentityBaton.apply(baton0);
       document.documentElement.classList.remove('splash-on');
       greet.textContent = baton0.name + 'さん、' + greetingWord() + '。';
-      if (baton0.admin) {
-        btn.classList.remove('disabled');
-        desc.textContent = '店主・管理者用（従業員マスター・期間・店舗設定）';
-      } else {
-        desc.textContent = '店主・管理者用';
-      }
+      paintAdmin(!!baton0.admin);
+      writeAdminCache(baton0.name, !!baton0.admin);
       return;
     }
     let loggedIn = false;
@@ -290,7 +317,7 @@ var IdentityBaton = (function () {
         return;
       }
       document.documentElement.classList.remove('splash-on');
-      desc.textContent = '店主・管理者用'; return;
+      paintAdmin(false); return;
     }
     document.documentElement.classList.remove('splash-on');
     try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
@@ -304,17 +331,14 @@ var IdentityBaton = (function () {
       if (myName) {
         greet.textContent = myName + 'さん、' + greetingWord() + '。';
       }
-      if (!idToken) { desc.textContent = '店主・管理者用'; return; }
+      if (!idToken) { paintAdmin(false); return; }
       const accessP = callAccess(idToken, myName);
       const data = await adminP;
-      if (data && data.admin) {
-        btn.classList.remove('disabled');
-        desc.textContent = '店主・管理者用（従業員マスター・期間・店舗設定）';
-      } else {
-        desc.textContent = '店主・管理者用';
-      }
+      // 最新の判定で端末キャッシュの先行表示を上書きする
+      paintAdmin(!!(data && data.admin));
       // 最初に来たときだけ、名前・所属・管理者フラグをバトンに残す（以後は使い回す）
       const acc = await accessP;
+      writeAdminCache(myName, !!(data && data.admin));
       IdentityBaton.write({
         name: myName,
         admin: !!(data && data.admin),
@@ -323,7 +347,7 @@ var IdentityBaton = (function () {
         allowed: acc ? !!acc.allowed : null
       });
     } catch (e) {
-      desc.textContent = '店主・管理者用';
+      paintAdmin(false);
     }
   })();
 </script>
