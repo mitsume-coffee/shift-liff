@@ -81,10 +81,10 @@
   <div class="sub">HACCPの考え方を取り入れた衛生管理</div>
 </header>
 
-<div id="loading">読み込み中…</div>
+<div id="loading"><span class="spinner"></span> 読み込み中…</div>
 
 <main id="main" class="hidden">
-  <select id="storeSel" class="store-sel"></select>
+  <select id="storeSel" class="store-sel"></select><span class="spinner hidden" id="storeSpin"></span>
   <div class="tabs">
     <button type="button" id="tabToday" class="on">今日のチェック</button>
     <button type="button" id="tabPlan">計画</button>
@@ -207,6 +207,11 @@ var IdentityBaton = (function () {
   };
 
   function $(id) { return document.getElementById(id); }
+  function btnSpin(btn, on) {
+    var sp = btn.querySelector('.spinner');
+    if (on && !sp) { sp = document.createElement('span'); sp.className = 'spinner'; btn.appendChild(sp); }
+    if (!on && sp) sp.remove();
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function isManager() { return state.role === 'Admin' || state.role === 'Manager' || state.role === 'admin'; }
   function critKey(c) { return c.group + '／' + c.menu; }
@@ -575,7 +580,11 @@ var IdentityBaton = (function () {
     state.storeId = $('storeSel').value;
     IdentityBaton.setStore(state.storeId);
     state.monthData = null;
-    loadInitial().then(function () { if (state.tab === 'month') loadMonth(); });
+    $('storeSpin').classList.remove('hidden');
+    loadInitial()
+      .then(function () { if (state.tab === 'month') return loadMonth(); })
+      .catch(function () {})
+      .finally(function () { $('storeSpin').classList.add('hidden'); });
   });
 
   $('tabToday').addEventListener('click', function () { selectTab('today'); });
@@ -604,7 +613,7 @@ var IdentityBaton = (function () {
     if (!entries.length) { $('errToday').textContent = 'チェックした項目がありません。'; return; }
     var btn = $('saveBtn');
     btn.disabled = true;
-    $('status').textContent = '保存中…';
+    $('status').innerHTML = '<span class="spinner"></span> 保存中…';
     try {
       var num = await postWithConfirm({ action: 'saveCheck', date: state.date, entries: entries });
       $('status').textContent = num ? '保存しました' : '保存の確認ができませんでした。一覧で確認してください。';
@@ -640,6 +649,7 @@ var IdentityBaton = (function () {
     });
     var btn = $('planSaveBtn');
     btn.disabled = true;
+    btnSpin(btn, true);
     try {
       var num = await postWithConfirm({ action: 'savePlan', general: general, critical: critical });
       if (num) { closePlanEdit(); await loadInitial(); }
@@ -647,6 +657,7 @@ var IdentityBaton = (function () {
     } catch (e) {
       $('errPlan').textContent = '保存に失敗しました。';
     }
+    btnSpin(btn, false);
     btn.disabled = false;
   });
 
@@ -659,6 +670,7 @@ var IdentityBaton = (function () {
   $('reviewSaveBtn').addEventListener('click', async function () {
     var btn = $('reviewSaveBtn');
     btn.disabled = true;
+    btnSpin(btn, true);
     try {
       var num = await postWithConfirm({ action: 'saveReview', ym: state.ym, text: $('reviewInput').value });
       if (num) {
@@ -670,6 +682,7 @@ var IdentityBaton = (function () {
     } catch (e) {
       $('errMonth').textContent = '保存に失敗しました。';
     }
+    btnSpin(btn, false);
     btn.disabled = false;
   });
 
