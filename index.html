@@ -91,7 +91,7 @@
       <button type="button" class="pnav" id="periodNext">▶</button>
     </div>
 
-       <div class="bulk" id="bulkBox">
+    <div class="bulk" id="bulkBox">
       <div class="t">まとめて入力（あとから日ごとに直せます）</div>
       <div class="row">
         <button class="bbtn" data-bulk="all-full">全部の日を「全部OK」</button>
@@ -183,7 +183,7 @@ var IdentityBaton = (function () {
 <script>
   var LIFF_ID = '2012734423-wNqztLhN';
   var PRESETS = {"full":{"label":"全部OK","start":"08:30","end":"17:00"},"early":{"label":"早番OK","start":"08:30","end":"14:30"},"late":{"label":"遅番OK","start":"11:00","end":"17:00"}};
-  var state = { days: {}, locked: false, month: '', periodId: '', periods: [], closed: {}, storeId: '', idToken: '', name: '' };
+  var state = { days: {}, locked: false, month: '', periodId: '', periods: [], cache: {}, deadlineText: '', closed: {}, storeId: '', idToken: '', name: '' };
 
   var API_URL = 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec';
   var cbSeq = 0;
@@ -255,7 +255,11 @@ var IdentityBaton = (function () {
     } else {
       IdentityBaton.write({ name: data.name || state.name, stores: data.stores || [], storeId: data.storeId || '' });
     }
-    render(data);
+    fillStoreSel(data);
+    $('userName').textContent = data.name || '';
+    mergeData(data);
+    applyPeriod(state.cache[state.periodId] ? state.periodId : data.periodId);
+    prefetchDeferred(data.deferredPeriods || []);
   }
 
   function fillStoreSel(data) {
@@ -280,36 +284,108 @@ var IdentityBaton = (function () {
     $('periodBar').classList.toggle('hidden', periods.length < 2);
   }
 
-   function render(data) {
-    state.month = data.month;
-        state.periodId = data.periodId || '';
-    state.locked = data.locked;
-    fillStoreSel(data);
-    fillPeriodBar(data);
-    $('userName').textContent = data.name || '';
-    $('deadline').textContent = data.deadlineText;
-    if (data.updatedAt) $('lastSaved').textContent = '前回の提出：' + data.updatedAt;
-    $('memo').value = data.memo || '';
+  // 高速化 Phase 1：期間ごとのデータをキャッシュし、切替は画面側だけで行う（往復ゼロ）
+  function entryFromPeriodData(pd) {
+    var days = {}, closed = {};
+    (pd.days || []).forEach(function (d) {
+      closed[d.date] = d.closed || null;
+      days[d.date] = d.closed ? null : (d.saved ? { type: d.saved.type, start: d.saved.start, end: d.saved.end } : null);
+    });
+    return {
+      month: pd.month, monthLabel: pd.monthLabel, periodId: pd.periodId, locked: pd.locked,
+      daysList: pd.days || [], days: days, closed: closed,
+      memo: pd.memo || '', updatedAt: pd.updatedAt || '', dirty: false
+    };
+  }
 
+  function mergeData(data) {
+    if (data.periods && data.periods.length) state.periods = data.periods;
+    if (data.deadlineText) state.deadlineText = data.deadlineText;
+    var pds = data.periodData;
+    if (!pds) { // 旧形式（単一期間がトップレベル）への後方互換
+      pds = {};
+      pds[data.periodId || ''] = { month: data.month, monthLabel: data.monthLabel, periodId: data.periodId || '', locked: data.locked, days: data.days || [], memo: data.memo || '', updatedAt: data.updatedAt || '' };
+    }
+    Object.keys(pds).forEach(function (pid) {
+      var cur = state.cache[pid];
+      if (cur && cur.dirty) return; // 未保存の入力がある期間は上書きしない
+      state.cache[pid] = entryFromPeriodData(pds[pid]);
+    });
+  }
+
+  function applyPeriod(periodId) {
+    var entry = state.cache[periodId];
+    if (!entry) return;
+    state.periodId = periodId;
+    state.month = entry.month;
+    state.locked = entry.locked;
+    state.days = entry.days;
+    state.closed = entry.closed;
+    fillPeriodBar({ periods: state.periods, periodId: periodId });
+    $('deadline').textContent = state.deadlineText || '';
+    $('lastSaved').textContent = entry.updatedAt ? '前回の提出：' + entry.updatedAt : '';
+    $('memo').value = entry.memo || '';
     var box = $('days');
     box.innerHTML = '';
-    data.days.forEach(function (d) {
-      state.closed[d.date] = d.closed || null;
-      state.days[d.date] = d.closed ? null : (d.saved ? { type: d.saved.type, start: d.saved.start, end: d.saved.end } : null);
-      box.appendChild(dayElement(d));
-    });
-    // 追加した要素がDOMに入ったあとで、保存済みの状態を再描画する
+    entry.daysList.forEach(function (d) { box.appendChild(dayElement(d)); });
     Object.keys(state.days).forEach(function (date) { paintDay(date); });
-
     $('loading').classList.add('hidden');
     $('main').classList.remove('hidden');
     $('footer').classList.remove('hidden');
-    if (data.locked) {
-      $('lockedNotice').style.display = 'block';
-      $('bulkBox').classList.add('hidden');
-      $('saveBtn').disabled = true;
-      $('saveBtn').textContent = '締切済み';
-      document.querySelectorAll('#days button, #days input, #memo').forEach(function (el) { el.disabled = true; });
+    applyLockUI(entry.locked);
+  }
+
+  function applyLockUI(locked) {
+    $('lockedNotice').style.display = locked ? 'block' : 'none';
+    $('bulkBox').classList.toggle('hidden', locked);
+    var sb = $('saveBtn');
+    sb.disabled = locked;
+    sb.textContent = locked ? '締切済み' : 'この内容で提出する';
+    document.querySelectorAll('#days button, #days input, #memo').forEach(function (el) { el.disabled = locked; });
+  }
+
+  // 上限ガードで初回に含まれなかった期間を、裏で先読みしてキャッシュに足す
+  function prefetchDeferred(pids) {
+    var queue = (pids || []).slice();
+    function next() {
+      if (!queue.length) return;
+      var pid = queue.shift();
+      if (state.cache[pid]) { next(); return; }
+      api('getInitialData', { idToken: state.idToken, name: state.name, payload: JSON.stringify({ storeId: state.storeId, periodId: pid, prefetch: true }) })
+        .then(function (data) { mergeData(data); })
+        .catch(function () { })
+        .then(next);
+    }
+    next();
+  }
+
+  function stashMemo() {
+    var entry = state.cache[state.periodId];
+    if (entry) entry.memo = $('memo').value;
+  }
+
+  function markDirty() {
+    var entry = state.cache[state.periodId];
+    if (entry) entry.dirty = true;
+  }
+
+  async function switchPeriod(periodId) {
+    stashMemo();
+    if (state.cache[periodId]) { applyPeriod(periodId); return; }
+    setLoading('データ取得中…');
+    $('loading').classList.remove('hidden');
+    $('main').classList.add('hidden');
+    $('footer').classList.add('hidden');
+    try {
+      var data = await api('getInitialData', { idToken: state.idToken, name: state.name, payload: JSON.stringify({ storeId: state.storeId, periodId: periodId }) });
+      mergeData(data);
+      applyPeriod(periodId);
+    } catch (e) {
+      if (e && e.message === 'NO_ACCESS') return;
+      $('loading').classList.add('hidden');
+      $('main').classList.remove('hidden');
+      $('footer').classList.remove('hidden');
+      $('status').textContent = '読み込みに失敗しました：' + (e && e.message ? e.message : e);
     }
   }
 
@@ -348,6 +424,7 @@ var IdentityBaton = (function () {
 
   function setDay(date, type) {
     if (state.locked || state.closed[date]) return;
+    markDirty();
     if (type === 'off') state.days[date] = { type: 'off', start: '', end: '' };
     else state.days[date] = { type: type, start: PRESETS[type].start, end: PRESETS[type].end };
     paintDay(date);
@@ -355,6 +432,7 @@ var IdentityBaton = (function () {
 
   function editTime(date, which, value) {
     if (state.locked || !value) return;
+    markDirty();
     var cur = state.days[date];
     if (!cur || cur.type === 'off') return;
     cur[which] = value;
@@ -398,6 +476,7 @@ var IdentityBaton = (function () {
   document.querySelectorAll('[data-bulk]').forEach(function (b) {
     b.addEventListener('click', function () {
       if (state.locked) return;
+      markDirty();
       var mode = b.dataset.bulk;
       Object.keys(state.days).forEach(function (date) {
         var dow = new Date(date + 'T00:00:00+09:00').getDay();
@@ -431,6 +510,8 @@ var IdentityBaton = (function () {
       var res = await api('saveSubmission', { idToken: idToken, name: profile.displayName || '', payload: JSON.stringify({ month: state.month, periodId: state.periodId, days: days, memo: $('memo').value, storeId: state.storeId }) });
       $('status').textContent = '提出しました（' + res.updatedAt + '）。締切までは変更できます。' + (undecided ? '未定の日が' + undecided + '日あります。' : '');
       $('lastSaved').textContent = '前回の提出：' + res.updatedAt;
+      var savedEntry = state.cache[state.periodId];
+      if (savedEntry) { savedEntry.dirty = false; savedEntry.updatedAt = res.updatedAt; savedEntry.memo = $('memo').value; }
     } catch (e) {
       if (e && e.message === 'NO_ACCESS') return;
       $('status').textContent = '送信に失敗しました：' + (e && e.message ? e.message : e);
@@ -441,7 +522,8 @@ var IdentityBaton = (function () {
 
   $('storeSel').addEventListener('change', function () {
     state.storeId = $('storeSel').value;
-       state.periodId = '';
+    state.periodId = '';
+    state.cache = {};
     IdentityBaton.setStore(state.storeId);
     loadData().catch(function (e) {
       if (e && e.message === 'NO_ACCESS') return;
@@ -455,8 +537,7 @@ var IdentityBaton = (function () {
     for (var i = 0; i < periods.length; i++) { if (periods[i].periodId === state.periodId) { idx = i; break; } }
     var next = idx + delta;
     if (idx < 0 || next < 0 || next >= periods.length) return;
-    state.periodId = periods[next].periodId;
-    loadData().catch(function (e) {
+    switchPeriod(periods[next].periodId).catch(function (e) {
       if (e && e.message === 'NO_ACCESS') return;
       setLoading('読み込みに失敗しました：' + (e && e.message ? e.message : e));
     });
@@ -465,7 +546,9 @@ var IdentityBaton = (function () {
   $('periodPrev').addEventListener('click', function () { movePeriod(-1); });
   $('periodNext').addEventListener('click', function () { movePeriod(1); });
 
-   init();
+  $('memo').addEventListener('input', markDirty);
+
+  init();
 </script>
 </body>
 </html>
