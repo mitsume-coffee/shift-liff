@@ -137,6 +137,9 @@ var IdentityBaton = (function () {
   var roster = null;
   var mineData = null;
   var onlyMe = false;
+  var rosterCache = {};
+  var mineCache = {};
+  var prefetching = {};
   var currentKey = '';
   var storeId = '';
   var idToken = '';
@@ -198,6 +201,15 @@ var IdentityBaton = (function () {
   }
 
   async function load(key) {
+    // 高速化 Phase 1：先読み済みの期間は往復ゼロで切り替える
+    if (key && rosterCache[storeId + '|' + key]) {
+      roster = rosterCache[storeId + '|' + key];
+      currentKey = roster.periodKey;
+      fillStoreSel(roster);
+      if (onlyMe) { await loadMine(); renderMine(); } else { render(); }
+      prefetchNeighbors();
+      return;
+    }
     document.getElementById('periodLabel').textContent = 'データ取得中…';
     var res = await jsonp('getRoster', { idToken: idToken, name: displayName, period: key || '', store: storeId });
     if (!res.ok) {
@@ -216,16 +228,36 @@ var IdentityBaton = (function () {
       IdentityBaton.write({ name: displayName, stores: roster.stores || [], storeId: roster.storeId || '' });
     }
     fillStoreSel(roster);
+    rosterCache[roster.storeId + '|' + currentKey] = roster;
     if (onlyMe) { await loadMine(); renderMine(); } else { render(); }
+    prefetchNeighbors();
+  }
+
+  // 隣接期間を裏で先読みする（切替を往復ゼロにするため）
+  function prefetchNeighbors() {
+    if (!roster || !roster.periods) return;
+    [-1, 1].forEach(function (dir) {
+      var k = neighborKey(dir);
+      if (!k) return;
+      var ck = storeId + '|' + k;
+      if (rosterCache[ck] || prefetching[ck]) return;
+      prefetching[ck] = true;
+      jsonp('getRoster', { idToken: idToken, name: displayName, period: k, store: storeId }).then(function (res) {
+        if (res && res.ok && res.data) rosterCache[ck] = res.data;
+      }).catch(function () { }).then(function () { delete prefetching[ck]; });
+    });
   }
 
   async function loadMine() {
+    var mk = 'mine|' + currentKey;
+    if (mineCache[mk]) { mineData = mineCache[mk]; return; }
     var res = await jsonp('getRosterMine', { idToken: idToken, name: displayName, period: currentKey, store: storeId });
     if (!res.ok) {
       if (res.error === 'NO_ACCESS') { showNoAccess(); throw new Error('NO_ACCESS'); }
       throw new Error(res.error || '取得に失敗しました');
     }
     mineData = res.data;
+    mineCache[mk] = mineData;
   }
 
   function fillStoreSel(d) {
@@ -319,6 +351,8 @@ var IdentityBaton = (function () {
 
   document.getElementById('storeSel').addEventListener('change', async function () {
     storeId = document.getElementById('storeSel').value;
+    rosterCache = {};
+    mineCache = {};
     IdentityBaton.setStore(storeId);
     try { await load(''); } catch (e) { if (e && e.message === 'NO_ACCESS') return; alert('読み込めませんでした：' + (e.message || e)); }
   });
