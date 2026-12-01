@@ -69,6 +69,9 @@
   #status { text-align: center; font-size: 12px; color: #836312; margin-top: 6px; min-height: 16px; }
   #loading { text-align: center; padding: 40px 0; color: #836312; }
   .hidden { display: none; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #d8cfc0; border-top-color: #0A5A0B; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-left: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .month-nav button:disabled { opacity: .4; }
 </style>
 </head>
 <body>
@@ -114,6 +117,7 @@
       <button type="button" id="prevMonth">◀</button>
       <div class="ym" id="ymLabel"></div>
       <button type="button" id="nextMonth">▶</button>
+      <span class="spinner hidden" id="monthSpin"></span>
     </div>
     <div class="legend" id="monthLegend"></div>
     <div id="monthTable"></div>
@@ -455,6 +459,9 @@ var IdentityBaton = (function () {
   }
 
   async function loadMonth() {
+    $('monthSpin').classList.remove('hidden');
+    $('prevMonth').disabled = true;
+    $('nextMonth').disabled = true;
     try {
       var idToken = liff.getIDToken();
       var res = await jsonp({ action: 'getMonth', idToken: idToken, storeId: state.storeId || '', ym: state.ym });
@@ -467,6 +474,11 @@ var IdentityBaton = (function () {
         $('errMonth').textContent = '月の一覧を読み込めませんでした。';
       }
     } catch (e) { $('errMonth').textContent = '月の一覧を読み込めませんでした。'; }
+    finally {
+      $('monthSpin').classList.add('hidden');
+      $('prevMonth').disabled = false;
+      $('nextMonth').disabled = false;
+    }
   }
 
   /* ---------- 保存（POST＋到達確認ポーリング） ---------- */
