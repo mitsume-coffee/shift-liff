@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>衛生チェック | Mitsume Coffee</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; background: #faf7f1; color: #333; padding-bottom: 110px; }
+  .brand { background: #fff; padding: 8px 16px 6px; }
+  .brand img { height: 42px; display: block; margin: 0 auto; }
+  header { background: #0A5A0B; color: #fff; padding: 14px 16px; }
+  header h1 { margin: 0; font-size: 19px; }
+  header .sub { font-size: 12px; opacity: .9; margin-top: 4px; }
+  main { padding: 14px 16px; max-width: 640px; margin: 0 auto; }
+  .store-sel { width: 100%; border: 1.5px solid #0A5A0B; border-radius: 10px; padding: 10px 12px; font-size: 16px; background: #fff; color: #0A5A0B; font-weight: 700; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { flex: 1; border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 999px; padding: 9px 0; font-size: 14px; font-weight: 700; }
+  .tabs button.on { background: #0A5A0B; color: #fff; }
+  .date-line { font-size: 15px; font-weight: 700; color: #836312; margin-bottom: 10px; }
+  .sec-title { font-size: 14px; font-weight: 700; color: #0A5A0B; margin: 16px 0 8px; }
+  .card { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .card .item-name { font-size: 15px; font-weight: 700; line-height: 1.45; }
+  .card .how { font-size: 12px; color: #8a7461; line-height: 1.55; margin-top: 4px; }
+  .card .by { font-size: 11px; color: #a08b76; margin-top: 6px; }
+  .ox { display: flex; gap: 8px; margin-top: 10px; }
+  .ox button { flex: 1; border: 1.5px solid #d8c6ae; background: #fff; border-radius: 10px; padding: 10px 0; font-size: 18px; font-weight: 800; color: #8a7461; }
+  .ox button.ok.on { background: #0A5A0B; border-color: #0A5A0B; color: #fff; }
+  .ox button.ng.on { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .temp-row { display: none; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+  .temp-row.show { display: flex; }
+  .temp-row input { width: 110px; border: 1px solid #cbbfa5; border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+  .note-box { display: none; margin-top: 10px; }
+  .note-box.show { display: block; }
+  .note-box .label { font-size: 12px; font-weight: 700; color: #b3261e; margin: 8px 0 4px; }
+  .note-box textarea { width: 100%; border: 1px solid #cbbfa5; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; min-height: 52px; resize: vertical; }
+  .plan-meta { font-size: 12px; color: #8a7461; margin-bottom: 10px; }
+  .plan-item { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .plan-item .t { font-size: 15px; font-weight: 700; line-height: 1.45; }
+  .plan-item dl { margin: 8px 0 0; font-size: 13px; line-height: 1.6; }
+  .plan-item dt { color: #836312; font-weight: 700; font-size: 12px; margin-top: 6px; }
+  .plan-item dd { margin: 0; }
+  .plan-item input[type="text"], .plan-item textarea { width: 100%; border: 1px solid #cbbfa5; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; margin-top: 2px; }
+  .plan-item textarea { min-height: 48px; resize: vertical; }
+  .edit-btn, .sub-btn { border: 1.5px solid #0A5A0B; color: #0A5A0B; background: #fff; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 700; }
+  .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .month-nav button { border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 8px; padding: 6px 14px; font-size: 15px; font-weight: 700; }
+  .month-nav .ym { font-size: 16px; font-weight: 700; color: #836312; }
+  .legend { font-size: 11.5px; color: #8a7461; line-height: 1.7; margin-bottom: 8px; }
+  table.matrix { width: 100%; border-collapse: collapse; background: #fff; font-size: 12px; }
+  table.matrix th, table.matrix td { border: 1px solid #e7dccf; text-align: center; padding: 4px 1px; }
+  table.matrix th { background: #f3ecdf; color: #836312; font-weight: 700; }
+  table.matrix td.day { font-weight: 700; color: #555; white-space: nowrap; }
+  table.matrix tr.today td { background: #fff8d6; }
+  table.matrix tr.none td { color: #c3b299; }
+  table.matrix .bad { color: #b3261e; font-weight: 800; }
+  table.matrix .note-dot { color: #b3261e; font-size: 9px; vertical-align: super; }
+  .review-box { margin-top: 14px; background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; }
+  .review-box .t { font-size: 13px; font-weight: 700; color: #836312; margin-bottom: 6px; }
+  .review-box .txt { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+  .review-box textarea { width: 100%; border: 1px solid #cbbfa5; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; min-height: 76px; resize: vertical; }
+  .review-box .by { font-size: 11px; color: #a08b76; margin-top: 6px; }
+  .err { color: #b3261e; font-size: 13px; min-height: 18px; margin-top: 4px; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #e7dccf; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  footer .inner { max-width: 640px; margin: 0 auto; }
+  #saveBtn { width: 100%; background: #0A5A0B; color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; }
+  #saveBtn:disabled { background: #9db89d; }
+  #status { text-align: center; font-size: 12px; color: #836312; margin-top: 6px; min-height: 16px; }
+  #loading { text-align: center; padding: 40px 0; color: #836312; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="brand"><a href="https://staff.giorno.co.jp/portal/"><img src="../Logo三ツ目2nd完成透過.png" alt="三ツ目珈琲"></a></div>
+<header>
+  <h1>衛生チェック</h1>
+  <div class="sub">HACCPの考え方を取り入れた衛生管理</div>
+</header>
+
+<div id="loading">読み込み中…</div>
+
+<main id="main" class="hidden">
+  <select id="storeSel" class="store-sel"></select>
+  <div class="tabs">
+    <button type="button" id="tabToday" class="on">今日のチェック</button>
+    <button type="button" id="tabPlan">計画</button>
+    <button type="button" id="tabMonth">月の一覧</button>
+  </div>
+
+  <section id="secToday">
+    <div class="date-line" id="todayLine"></div>
+    <div class="sec-title">一般的衛生管理</div>
+    <div id="generalList"></div>
+    <div class="sec-title">重要管理</div>
+    <div id="criticalList"></div>
+    <div class="err" id="errToday"></div>
+  </section>
+
+  <section id="secPlan" class="hidden">
+    <div class="plan-meta" id="planMeta"></div>
+    <div id="planView"></div>
+    <div id="planEdit" class="hidden"></div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" class="edit-btn hidden" id="planEditBtn">計画を編集する（管理者）</button>
+      <button type="button" class="edit-btn hidden" id="planSaveBtn">この内容で新しい版として保存</button>
+      <button type="button" class="sub-btn hidden" id="planCancelBtn">やめる</button>
+    </div>
+    <div class="err" id="errPlan"></div>
+  </section>
+
+  <section id="secMonth" class="hidden">
+    <div class="month-nav">
+      <button type="button" id="prevMonth">◀</button>
+      <div class="ym" id="ymLabel"></div>
+      <button type="button" id="nextMonth">▶</button>
+    </div>
+    <div class="legend" id="monthLegend"></div>
+    <div id="monthTable"></div>
+    <div class="review-box">
+      <div class="t">月の振り返り</div>
+      <div class="txt" id="reviewText">（まだ書かれていません）</div>
+      <textarea id="reviewInput" class="hidden" placeholder="今月の衛生管理を振り返って書いてください"></textarea>
+      <div class="by" id="reviewBy"></div>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        <button type="button" class="edit-btn hidden" id="reviewEditBtn">振り返りを書く（管理者）</button>
+        <button type="button" class="edit-btn hidden" id="reviewSaveBtn">保存する</button>
+      </div>
+    </div>
+    <div class="err" id="errMonth"></div>
+  </section>
+</main>
+
+<footer id="footer" class="hidden">
+  <div class="inner">
+    <button id="saveBtn">チェックを保存する</button>
+    <div id="status"></div>
+  </div>
+</footer>
+
+<!-- ===== 共通：本人情報の受け渡し（バトン） ===== -->
+<div id="identityHolder" style="display:none" aria-hidden="true">
+  <input type="hidden" id="idhName" value="">
+  <input type="hidden" id="idhStores" value="">
+  <input type="hidden" id="idhHomeStoreId" value="">
+  <input type="hidden" id="idhStoreId" value="">
+  <input type="hidden" id="idhAdmin" value="">
+  <input type="hidden" id="idhAllowed" value="">
+</div>
+<script>
+var IdentityBaton = (function () {
+  var KEY = 'tenchoIdentityV1';
+  function read() {
+    try {
+      var raw = sessionStorage.getItem(KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return null;
+      if (!o.name && !(o.stores && o.stores.length)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function apply(o) {
+    if (!o) return;
+    function set(id, v) { var el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); }
+    set('idhName', o.name || '');
+    set('idhStores', (o.stores && o.stores.length) ? JSON.stringify(o.stores) : '');
+    set('idhHomeStoreId', o.homeStoreId || '');
+    set('idhStoreId', o.storeId || '');
+    set('idhAdmin', o.admin == null ? '' : String(!!o.admin));
+    set('idhAllowed', o.allowed == null ? '' : String(!!o.allowed));
+  }
+  function write(patch) {
+    var o = read() || {};
+    var k;
+    patch = patch || {};
+    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k]; }
+    if (o.stores && o.stores.length && !o.homeStoreId) {
+      var h = null;
+      for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
+      o.homeStoreId = (h || o.stores[0]).storeId || '';
+    }
+    if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
+    o.at = Date.now();
+    try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+    apply(o);
+    return o;
+  }
+  function setStore(storeId) { if (storeId) write({ storeId: storeId }); }
+  return { read: read, write: write, apply: apply, setStore: setStore };
+})();
+</script>
+
+<script>
+  var LIFF_ID = '2012734423-YOqNk4Gp';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec';
+
+  var state = {
+    name: '', storeId: '', role: '', date: '',
+    plan: null, answers: {}, // key: division|item -> {result, temp, noteContent, noteResponse, by}
+    ym: '', monthData: null, tab: 'today'
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function isManager() { return state.role === 'Admin' || state.role === 'Manager' || state.role === 'admin'; }
+  function critKey(c) { return c.group + '／' + c.menu; }
+
+  var cbSeq = 0;
+  function jsonp(params) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'jsonpCb' + (++cbSeq) + '_' + Date.now();
+      var script = document.createElement('script');
+      var timer = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 20000);
+      function cleanup() { clearTimeout(timer); try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (script.parentNode) script.parentNode.removeChild(script); }
+      window[cb] = function (res) { cleanup(); resolve(res); };
+      var qs = ['api=1', 'callback=' + cb];
+      Object.keys(params || {}).forEach(function (k) { qs.push(k + '=' + encodeURIComponent(params[k])); });
+      script.src = API_URL + '?' + qs.join('&');
+      script.onerror = function () { cleanup(); reject(new Error('network')); };
+      document.body.appendChild(script);
+    });
+  }
+
+  function showNoAccess() {
+    document.body.innerHTML =
+      '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#f7f7f2;">' +
+      '<div style="text-align:center;max-width:340px;">' +
+      '<div style="font-size:19px;font-weight:700;color:#0A5A0B;margin-bottom:14px;">アクセス権がありません</div>' +
+      '<div style="font-size:15px;line-height:1.8;color:#333;">管理者に設定をしてもらってください。</div>' +
+      '</div></div>';
+  }
+
+  /* ---------- 今日のチェック ---------- */
+
+  function answerKey(division, item) { return division + '|' + item; }
+
+  function makeOxCard(opts) {
+    // opts: {division, item, title, howText, hasTemp, rec}
+    var key = answerKey(opts.division, opts.item);
+    var a = state.answers[key] || { result: '', temp: '', noteContent: '', noteResponse: '', by: '' };
+    state.answers[key] = a;
+    var card = document.createElement('div');
+    card.className = 'card';
+    var html = '<div class="item-name">' + esc(opts.title) + '</div>';
+    if (opts.howText) html += '<div class="how">' + esc(opts.howText) + '</div>';
+    html += '<div class="ox">' +
+      '<button type="button" class="ok' + (a.result === '○' ? ' on' : '') + '">○</button>' +
+      '<button type="button" class="ng' + (a.result === '×' ? ' on' : '') + '">×</button></div>';
+    if (opts.hasTemp) {
+      html += '<div class="temp-row' + (a.result ? ' show' : '') + '">実測温度 <input type="number" step="0.1" class="temp-in" value="' + esc(a.temp) + '"> ℃</div>';
+    }
+    html += '<div class="note-box' + (a.result === '×' ? ' show' : '') + '">' +
+      '<div class="label">特記事項（内容）※ × のとき必須</div>' +
+      '<textarea class="note-c" placeholder="何があったか">' + esc(a.noteContent) + '</textarea>' +
+      '<div class="label" style="color:#836312;">対応</div>' +
+      '<textarea class="note-r" placeholder="どう対応したか">' + esc(a.noteResponse) + '</textarea></div>';
+    if (a.by) html += '<div class="by">記録：' + esc(a.by) + '</div>';
+    card.innerHTML = html;
+    var okBtn = card.querySelector('.ok'), ngBtn = card.querySelector('.ng');
+    function setResult(r) {
+      a.result = (a.result === r) ? '' : r;
+      okBtn.classList.toggle('on', a.result === '○');
+      ngBtn.classList.toggle('on', a.result === '×');
+      var nb = card.querySelector('.note-box');
+      if (nb) nb.classList.toggle('show', a.result === '×');
+      var tr = card.querySelector('.temp-row');
+      if (tr) tr.classList.toggle('show', !!a.result);
+    }
+    okBtn.addEventListener('click', function () { setResult('○'); });
+    ngBtn.addEventListener('click', function () { setResult('×'); });
+    var ti = card.querySelector('.temp-in');
+    if (ti) ti.addEventListener('input', function () { a.temp = ti.value; });
+    var nc = card.querySelector('.note-c');
+    if (nc) nc.addEventListener('input', function () { a.noteContent = nc.value; });
+    var nr = card.querySelector('.note-r');
+    if (nr) nr.addEventListener('input', function () { a.noteResponse = nr.value; });
+    return card;
+  }
+
+  function renderToday() {
+    var plan = state.plan;
+    if (!plan) return;
+    var d = state.date;
+    $('todayLine').textContent = d.slice(0, 4) + '年' + Number(d.slice(5, 7)) + '月' + Number(d.slice(8, 10)) + '日のチェック';
+    var gl = $('generalList'); gl.innerHTML = '';
+    plan.general.forEach(function (g) {
+      var rec = findRec('一般的', g.item);
+      gl.appendChild(makeOxCard({
+        division: '一般的', item: g.item,
+        title: g.no + '. ' + g.item,
+        howText: (g.when ? 'いつ：' + g.when + '　' : '') + (g.how || ''),
+        hasTemp: g.item.indexOf('温度') >= 0,
+        rec: rec
+      }));
+    });
+    var cl = $('criticalList'); cl.innerHTML = '';
+    if (!plan.critical.length) cl.innerHTML = '<div class="how" style="font-size:13px;color:#8a7461;">計画に重要管理の登録がありません。</div>';
+    plan.critical.forEach(function (c) {
+      cl.appendChild(makeOxCard({
+        division: '重要管理', item: critKey(c),
+        title: c.group,
+        howText: (c.menu ? 'メニュー：' + c.menu + '　' : '') + (c.method ? 'チェック方法：' + c.method : ''),
+        hasTemp: false
+      }));
+    });
+  }
+
+  function findRec(division, item) {
+    return state.answers[answerKey(division, item)] || null;
+  }
+
+  function applyRecords(records) {
+    state.answers = {};
+    (records || []).forEach(function (r) {
+      state.answers[answerKey(r.division, r.item)] = {
+        result: r.result, temp: r.temp, noteContent: r.noteContent, noteResponse: r.noteResponse, by: r.by
+      };
+    });
+  }
+
+  /* ---------- 計画 ---------- */
+
+  function renderPlan() {
+    var plan = state.plan;
+    if (!plan) return;
+    $('planMeta').textContent = '第' + plan.version + '版（' + plan.createdAt + '作成' + (plan.createdBy ? '：' + plan.createdBy : '') + '）';
+    var html = '<div class="sec-title">一般的衛生管理のポイント</div>';
+    plan.general.forEach(function (g) {
+      html += '<div class="plan-item"><div class="t">' + g.no + '. ' + esc(g.item) + '</div><dl>' +
+        '<dt>いつ</dt><dd>' + esc(g.when) + '</dd>' +
+        '<dt>どのように</dt><dd>' + esc(g.how) + '</dd>' +
+        '<dt>問題があったときは</dt><dd>' + esc(g.problem) + '</dd></dl></div>';
+    });
+    html += '<div class="sec-title">重要管理のポイント</div>';
+    plan.critical.forEach(function (c) {
+      html += '<div class="plan-item"><div class="t">' + esc(c.group) + '</div><dl>' +
+        '<dt>メニュー</dt><dd>' + esc(c.menu) + '</dd>' +
+        '<dt>チェック方法</dt><dd>' + esc(c.method) + '</dd></dl></div>';
+    });
+    $('planView').innerHTML = html;
+    $('planEditBtn').classList.toggle('hidden', !isManager());
+  }
+
+  function openPlanEdit() {
+    var plan = state.plan;
+    var html = '<div class="sec-title">一般的衛生管理（編集）</div>';
+    plan.general.forEach(function (g, i) {
+      html += '<div class="plan-item" data-g="' + i + '"><div class="t">' + (i + 1) + '. <input type="text" class="pg-item" value="' + esc(g.item) + '"></div><dl>' +
+        '<dt>いつ</dt><dd><input type="text" class="pg-when" value="' + esc(g.when) + '"></dd>' +
+        '<dt>どのように</dt><dd><textarea class="pg-how">' + esc(g.how) + '</textarea></dd>' +
+        '<dt>問題があったときは</dt><dd><textarea class="pg-problem">' + esc(g.problem) + '</textarea></dd></dl></div>';
+    });
+    html += '<div class="sec-title">重要管理（編集）</div><div id="critEditList">';
+    plan.critical.forEach(function (c, i) { html += critEditRow(c); });
+    html += '</div><button type="button" class="sub-btn" id="critAddBtn">＋ 重要管理の行を追加</button>';
+    $('planEdit').innerHTML = html;
+    $('planView').classList.add('hidden');
+    $('planEdit').classList.remove('hidden');
+    $('planEditBtn').classList.add('hidden');
+    $('planSaveBtn').classList.remove('hidden');
+    $('planCancelBtn').classList.remove('hidden');
+    $('critAddBtn').addEventListener('click', function () {
+      var div = document.createElement('div');
+      div.innerHTML = critEditRow({ group: '', menu: '', method: '' });
+      $('critEditList').appendChild(div.firstChild);
+    });
+  }
+  function critEditRow(c) {
+    return '<div class="plan-item"><dl>' +
+      '<dt>グループ</dt><dd><input type="text" class="pc-group" value="' + esc(c.group) + '" placeholder="例：第2グループ（加熱する）"></dd>' +
+      '<dt>メニュー</dt><dd><input type="text" class="pc-menu" value="' + esc(c.menu) + '"></dd>' +
+      '<dt>チェック方法</dt><dd><textarea class="pc-method">' + esc(c.method) + '</textarea></dd></dl></div>';
+  }
+  function closePlanEdit() {
+    $('planEdit').classList.add('hidden');
+    $('planView').classList.remove('hidden');
+    $('planSaveBtn').classList.add('hidden');
+    $('planCancelBtn').classList.add('hidden');
+    $('planEditBtn').classList.toggle('hidden', !isManager());
+  }
+
+  /* ---------- 月の一覧 ---------- */
+
+  function renderMonth() {
+    var data = state.monthData;
+    if (!data) return;
+    var ym = state.ym;
+    $('ymLabel').textContent = ym.slice(0, 4) + '年' + Number(ym.slice(5, 7)) + '月';
+    var legend = data.generalItems.map(function (n, i) { return (i + 1) + '：' + n; }).join(' ／ ');
+    $('monthLegend').textContent = legend + '（●は特記事項あり）';
+    var lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+    var todayStr = state.date;
+    var html = '<table class="matrix"><tr><th>日</th>';
+    data.generalItems.forEach(function (n, i) { html += '<th>' + (i + 1) + '</th>'; });
+    html += '<th>重要</th></tr>';
+    for (var day = 1; day <= lastDay; day++) {
+      var key = ('0' + day).slice(-2);
+      var dstr = ym + '-' + key;
+      var rec = data.days[key];
+      var isFuture = dstr > todayStr;
+      html += '<tr class="' + (dstr === todayStr ? 'today' : (!rec && !isFuture ? 'none' : '')) + '"><td class="day">' + day + '</td>';
+      data.generalItems.forEach(function (n) {
+        var v = rec && rec.general ? rec.general[n] : '';
+        html += '<td>' + (v === '×' ? '<span class="bad">×</span>' : (v || '')) + '</td>';
+      });
+      html += '<td>' + (rec ? (rec.critical ? rec.critical + '件' : '') + (rec.hasNote ? '<span class="note-dot">●</span>' : '') : '') + '</td></tr>';
+    }
+    html += '</table>';
+    $('monthTable').innerHTML = html;
+    if (data.review) {
+      $('reviewText').textContent = data.review.text || '（まだ書かれていません）';
+      $('reviewBy').textContent = data.review.by ? ('記入：' + data.review.by + '（' + data.review.at + '）') : '';
+      $('reviewInput').value = data.review.text || '';
+    } else {
+      $('reviewText').textContent = '（まだ書かれていません）';
+      $('reviewBy').textContent = '';
+      $('reviewInput').value = '';
+    }
+    $('reviewEditBtn').classList.toggle('hidden', !isManager());
+  }
+
+  function shiftMonth(delta) {
+    var y = Number(state.ym.slice(0, 4)), m = Number(state.ym.slice(5, 7)) + delta;
+    if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+    state.ym = y + '-' + ('0' + m).slice(-2);
+    loadMonth();
+  }
+
+  /* ---------- 読み込み ---------- */
+
+  async function loadInitial() {
+    var idToken = liff.getIDToken();
+    var res = await jsonp({ action: 'getInitial', idToken: idToken, storeId: state.storeId || '' });
+    if (!res || !res.ok) throw new Error(res && res.error ? res.error : '読み込みに失敗しました');
+    if (res.data.error === 'NO_ACCESS') { showNoAccess(); return; }
+    state.storeId = res.data.storeId || state.storeId;
+    state.role = res.data.role || '';
+    state.date = res.data.date;
+    state.plan = res.data.plan;
+    applyRecords(res.data.records);
+    state.ym = state.date.slice(0, 7);
+    renderToday();
+    renderPlan();
+  }
+
+  async function loadMonth() {
+    try {
+      var idToken = liff.getIDToken();
+      var res = await jsonp({ action: 'getMonth', idToken: idToken, storeId: state.storeId || '', ym: state.ym });
+      if (res && res.ok) {
+        state.monthData = res.data;
+        if (res.data.role) state.role = res.data.role;
+        renderMonth();
+      }
+    } catch (e) { $('errMonth').textContent = '月の一覧を読み込めませんでした。'; }
+  }
+
+  /* ---------- 保存（POST＋到達確認ポーリング） ---------- */
+
+  async function postWithConfirm(payload) {
+    var clientToken = 't' + Date.now() + Math.floor(Math.random() * 1000000);
+    payload.clientToken = clientToken;
+    payload.idToken = liff.getIDToken();
+    payload.name = state.name;
+    payload.storeId = state.storeId || '';
+    await fetch(API_URL, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    for (var i = 0; i < 8; i++) {
+      await new Promise(function (r) { setTimeout(r, 2000); });
+      try {
+        var res = await jsonp({ action: 'check', token: clientToken });
+        if (res && res.ok && res.data && res.data.saved) return res.data.number;
+      } catch (e) { /* 次のポーリングで再試行 */ }
+    }
+    return null;
+  }
+
+  /* ---------- タブ ---------- */
+
+  function selectTab(tab) {
+    state.tab = tab;
+    $('tabToday').classList.toggle('on', tab === 'today');
+    $('tabPlan').classList.toggle('on', tab === 'plan');
+    $('tabMonth').classList.toggle('on', tab === 'month');
+    $('secToday').classList.toggle('hidden', tab !== 'today');
+    $('secPlan').classList.toggle('hidden', tab !== 'plan');
+    $('secMonth').classList.toggle('hidden', tab !== 'month');
+    $('footer').classList.toggle('hidden', tab !== 'today');
+    if (tab === 'month' && !state.monthData) loadMonth();
+    if (tab === 'month') loadMonth();
+  }
+
+  /* ---------- 初期化 ---------- */
+
+  async function init() {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) { liff.login(); return; }
+      var batonP = IdentityBaton.read();
+      if (batonP) {
+        IdentityBaton.apply(batonP);
+        state.name = batonP.name || '';
+        if (batonP.storeId) state.storeId = batonP.storeId;
+        if (batonP.allowed === false) { showNoAccess(); return; }
+      }
+      if (!state.name) {
+        var profile = await liff.getProfile().catch(function () { return { displayName: '' }; });
+        state.name = profile.displayName || '';
+      }
+      var idToken = liff.getIDToken();
+      if (batonP && batonP.stores && batonP.stores.length) {
+        var selB = $('storeSel');
+        batonP.stores.forEach(function (s) {
+          var o = document.createElement('option');
+          o.value = s.storeId; o.textContent = s.name;
+          selB.appendChild(o);
+        });
+        if (state.storeId) selB.value = state.storeId;
+        state.storeId = selB.value || state.storeId || '';
+      } else if (idToken) {
+        var acc = await jsonp({ action: 'access', idToken: idToken, name: state.name });
+        if (acc && acc.ok && acc.data && acc.data.allowed === false) { showNoAccess(); return; }
+        if (acc && acc.ok && acc.data) {
+          var sel = $('storeSel');
+          (acc.data.stores || []).forEach(function (s) {
+            var o = document.createElement('option');
+            o.value = s.storeId; o.textContent = s.name;
+            sel.appendChild(o);
+          });
+          if (acc.data.storeId) sel.value = acc.data.storeId;
+          state.storeId = sel.value || acc.data.storeId || '';
+          if (acc.data.role) state.role = acc.data.role;
+          IdentityBaton.write({ name: state.name, stores: acc.data.stores || [], storeId: state.storeId, allowed: !!acc.data.allowed });
+        }
+      }
+      await loadInitial();
+      $('loading').classList.add('hidden');
+      $('main').classList.remove('hidden');
+      $('footer').classList.remove('hidden');
+    } catch (e) {
+      if (String(e && e.message).indexOf('NO_ACCESS') >= 0) { showNoAccess(); return; }
+      $('loading').textContent = '読み込みに失敗しました：' + (e && e.message ? e.message : e);
+    }
+  }
+
+  $('storeSel').addEventListener('change', function () {
+    state.storeId = $('storeSel').value;
+    IdentityBaton.setStore(state.storeId);
+    state.monthData = null;
+    loadInitial().then(function () { if (state.tab === 'month') loadMonth(); });
+  });
+
+  $('tabToday').addEventListener('click', function () { selectTab('today'); });
+  $('tabPlan').addEventListener('click', function () { selectTab('plan'); });
+  $('tabMonth').addEventListener('click', function () { selectTab('month'); });
+  $('prevMonth').addEventListener('click', function () { shiftMonth(-1); });
+  $('nextMonth').addEventListener('click', function () { shiftMonth(1); });
+
+  $('saveBtn').addEventListener('click', async function () {
+    $('errToday').textContent = '';
+    var entries = [];
+    var missing = '';
+    Object.keys(state.answers).forEach(function (key) {
+      var a = state.answers[key];
+      if (!a.result) return;
+      var parts = key.split('|');
+      var item = parts.slice(1).join('|');
+      if (a.result === '×' && !String(a.noteContent || '').trim()) { missing = item; return; }
+      entries.push({
+        division: parts[0], item: item, result: a.result,
+        temp: a.temp === '' ? '' : Number(a.temp),
+        noteContent: a.noteContent || '', noteResponse: a.noteResponse || ''
+      });
+    });
+    if (missing) { $('errToday').textContent = '× の項目は特記事項（内容）を入力してください：' + missing; return; }
+    if (!entries.length) { $('errToday').textContent = 'チェックした項目がありません。'; return; }
+    var btn = $('saveBtn');
+    btn.disabled = true;
+    $('status').textContent = '保存中…';
+    try {
+      var num = await postWithConfirm({ action: 'saveCheck', date: state.date, entries: entries });
+      $('status').textContent = num ? '保存しました' : '保存の確認ができませんでした。一覧で確認してください。';
+      await loadInitial();
+    } catch (e) {
+      $('errToday').textContent = '保存に失敗しました。電波の良いところでもう一度お試しください。';
+    }
+    btn.disabled = false;
+    setTimeout(function () { $('status').textContent = ''; }, 4000);
+  });
+
+  $('planEditBtn').addEventListener('click', openPlanEdit);
+  $('planCancelBtn').addEventListener('click', closePlanEdit);
+  $('planSaveBtn').addEventListener('click', async function () {
+    $('errPlan').textContent = '';
+    var general = [];
+    document.querySelectorAll('#planEdit [data-g]').forEach(function (box, i) {
+      general.push({
+        no: i + 1,
+        item: box.querySelector('.pg-item').value.trim(),
+        when: box.querySelector('.pg-when').value.trim(),
+        how: box.querySelector('.pg-how').value.trim(),
+        problem: box.querySelector('.pg-problem').value.trim()
+      });
+    });
+    if (general.some(function (g) { return !g.item; })) { $('errPlan').textContent = '項目名が空の行があります。'; return; }
+    var critical = [];
+    document.querySelectorAll('#critEditList .plan-item').forEach(function (box) {
+      var g = box.querySelector('.pc-group').value.trim();
+      var m = box.querySelector('.pc-menu').value.trim();
+      var me = box.querySelector('.pc-method').value.trim();
+      if (g || m || me) critical.push({ group: g, menu: m, method: me });
+    });
+    var btn = $('planSaveBtn');
+    btn.disabled = true;
+    try {
+      var num = await postWithConfirm({ action: 'savePlan', general: general, critical: critical });
+      if (num) { closePlanEdit(); await loadInitial(); }
+      else $('errPlan').textContent = '保存の確認ができませんでした。画面を開き直して確認してください。';
+    } catch (e) {
+      $('errPlan').textContent = '保存に失敗しました。';
+    }
+    btn.disabled = false;
+  });
+
+  $('reviewEditBtn').addEventListener('click', function () {
+    $('reviewText').classList.add('hidden');
+    $('reviewInput').classList.remove('hidden');
+    $('reviewEditBtn').classList.add('hidden');
+    $('reviewSaveBtn').classList.remove('hidden');
+  });
+  $('reviewSaveBtn').addEventListener('click', async function () {
+    var btn = $('reviewSaveBtn');
+    btn.disabled = true;
+    try {
+      var num = await postWithConfirm({ action: 'saveReview', ym: state.ym, text: $('reviewInput').value });
+      if (num) {
+        $('reviewText').classList.remove('hidden');
+        $('reviewInput').classList.add('hidden');
+        $('reviewSaveBtn').classList.add('hidden');
+        await loadMonth();
+      } else $('errMonth').textContent = '保存の確認ができませんでした。';
+    } catch (e) {
+      $('errMonth').textContent = '保存に失敗しました。';
+    }
+    btn.disabled = false;
+  });
+
+  init();
+</script>
+</body>
+</html>
