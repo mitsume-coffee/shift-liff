@@ -117,6 +117,7 @@
     </div>
     <div class="legend" id="monthLegend"></div>
     <div id="monthTable"></div>
+    <div id="monthTemps" style="margin-top:10px; font-size:13px; line-height:1.7; color:#555;"></div>
     <div class="review-box">
       <div class="t">月の振り返り</div>
       <div class="txt" id="reviewText">（まだ書かれていません）</div>
@@ -408,6 +409,15 @@ var IdentityBaton = (function () {
     }
     html += '</table>';
     $('monthTable').innerHTML = html;
+    var tlines = [];
+    for (var tday = 1; tday <= lastDay; tday++) {
+      var trec = data.days[('0' + tday).slice(-2)];
+      if (trec && trec.temps && Object.keys(trec.temps).length) {
+        var parts = Object.keys(trec.temps).map(function (n) { return esc(n.replace('の温度の確認', '')) + ' ' + esc(trec.temps[n]) + '℃'; });
+        tlines.push(tday + '日：' + parts.join(' ／ '));
+      }
+    }
+    $('monthTemps').innerHTML = tlines.length ? '<div style="font-weight:700; color:#836312;">温度の記録</div>' + tlines.map(function (l) { return '<div>' + l + '</div>'; }).join('') : '';
     if (data.review) {
       $('reviewText').textContent = data.review.text || '（まだ書かれていません）';
       $('reviewBy').textContent = data.review.by ? ('記入：' + data.review.by + '（' + data.review.at + '）') : '';
@@ -449,9 +459,12 @@ var IdentityBaton = (function () {
       var idToken = liff.getIDToken();
       var res = await jsonp({ action: 'getMonth', idToken: idToken, storeId: state.storeId || '', ym: state.ym });
       if (res && res.ok) {
+        $('errMonth').textContent = '';
         state.monthData = res.data;
         if (res.data.role) state.role = res.data.role;
         renderMonth();
+      } else {
+        $('errMonth').textContent = '月の一覧を読み込めませんでした。';
       }
     } catch (e) { $('errMonth').textContent = '月の一覧を読み込めませんでした。'; }
   }
@@ -490,7 +503,6 @@ var IdentityBaton = (function () {
     $('secPlan').classList.toggle('hidden', tab !== 'plan');
     $('secMonth').classList.toggle('hidden', tab !== 'month');
     $('footer').classList.toggle('hidden', tab !== 'today');
-    if (tab === 'month' && !state.monthData) loadMonth();
     if (tab === 'month') loadMonth();
   }
 
