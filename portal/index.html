@@ -301,8 +301,17 @@ var IdentityBaton = (function () {
       const inLineApp = /Line\//i.test(navigator.userAgent);
       if (inLineApp && !/[?&]retry=1/.test(location.search)) {
         document.documentElement.classList.add('splash-on');
-        const shownAt = window.__splashAt || Date.now();
-        const wait = Math.max(0, 5000 - (Date.now() - shownAt));
+        // 表示時間は「ロゴが実際に見えてから」数える。従来はHTML解析時点から
+        // 5秒で数えていたため、読み込みが遅い回はロゴが見えている時間が削られ、
+        // スプラッシュが終わる前に遷移することがあった（2026-12-01 本人報告）。
+        const splashImg = document.querySelector('#splash img');
+        if (splashImg && !splashImg.complete) {
+          await new Promise(function(res){
+            splashImg.addEventListener('load', res, { once: true });
+            splashImg.addEventListener('error', res, { once: true });
+          });
+        }
+        const wait = 5000;
         let seenBefore = false;
         try { seenBefore = !!sessionStorage.getItem('portalMenuSeen'); } catch (e) {}
         if (seenBefore) {
