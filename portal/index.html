@@ -282,11 +282,26 @@ var IdentityBaton = (function () {
       if (cache0.name) greet.textContent = cache0.name + 'さん、' + greetingWord() + '。';
       paintAdmin(cache0.admin);
     }
+    // スプラッシュ表示中（直URLを開いた直後）は、ロゴが出きるまでメニューを出さない。
+    // バトン・ログイン済みの即時経路でも、スプラッシュ中はここで待ってから進む
+    // （待たないとアニメの途中でメニューが開いてしまう。2026-12-02 本人報告）
+    async function passSplash(){
+      if (!document.documentElement.classList.contains('splash-on')) return;
+      const splashImg = document.querySelector('#splash img');
+      if (splashImg && !splashImg.complete) {
+        await new Promise(function(res){
+          splashImg.addEventListener('load', res, { once: true });
+          splashImg.addEventListener('error', res, { once: true });
+        });
+      }
+      await new Promise(function(res){ setTimeout(res, 3500); });
+    }
     // バトンがあれば取り直さない（各アプリから戻ってきたときはここで終わる）
     const baton0 = IdentityBaton.read();
     if (baton0 && baton0.name) {
       try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
       IdentityBaton.apply(baton0);
+      await passSplash();
       document.documentElement.classList.remove('splash-on');
       greet.textContent = baton0.name + 'さん、' + greetingWord() + '。';
       paintAdmin(!!baton0.admin);
@@ -333,6 +348,7 @@ var IdentityBaton = (function () {
       document.documentElement.classList.remove('splash-on');
       paintAdmin(false); return;
     }
+    await passSplash();
     document.documentElement.classList.remove('splash-on');
     try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
     try {
