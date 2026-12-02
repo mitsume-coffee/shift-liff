@@ -541,10 +541,9 @@ function renderEmpList(){
   if (!state.employees.length) { box.innerHTML = '<div class="card">まだ登録がありません。</div>'; return; }
   $('empSortNo').classList.toggle('on', state.empSort === 'no');
   $('empSortDisp').classList.toggle('on', state.empSort !== 'no');
-  const todayStr = (function(){ const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
   const view = state.employees.map(function(e, i){ return { e: e, i: i }; }).filter(function(v){
     if (state.empShowRetired) return true;
-    return !(v.e.terminationDate && v.e.terminationDate <= todayStr); // 退社済みは「含退社」のときだけ出す
+    return !v.e.terminationDate; // 初期表示は退職日ブランクの人だけ。退職日が入っている人は「含退社」のときだけ出す（2026-12-02 本人指定、日付の前後は見ない）
   });
   view.sort(function(a, b){
     if (state.empSort === 'no') {
