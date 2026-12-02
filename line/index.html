@@ -13,11 +13,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
-  var LIFF_URL = 'https://liff.line.me/2012734423-1btygsyk';
-  // ホーム画面のアイコンから開かれた場合（スタンドアローン表示）は、そのままLINEへ
-  var standalone = (window.navigator.standalone === true) ||
-    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-  if (standalone) { location.replace(LIFF_URL); }
+  // 自動ジャンプはしない。iOSではスクリプト経由の遷移だとLINEアプリに渡らず
+  // ウェブ版で開いてしまうため、必ず「LINEで開く」ボタンのタップで開く。
 </script>
 <style>
   body { font-family: sans-serif; margin: 0; padding: 2em 1.2em; color: #222; text-align: center; background: #fff; }
@@ -43,7 +40,7 @@
   <h2>ホーム画面に追加すると便利です</h2>
   <p><strong>iPhone（Safari）</strong><br>下の共有ボタン（□に↑）→「ホーム画面に追加」</p>
   <p><strong>Android（Chrome）</strong><br>右上のメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」</p>
-  <p>追加したアイコンをタップすると、ブラウザを経由してそのままLINEのポータルが開きます。</p>
+  <p>追加したアイコンをタップするとこのページが開きます。緑の「LINEで開く」ボタンを押すとLINEのポータルが開きます。</p>
 </div>
 
 <script>
