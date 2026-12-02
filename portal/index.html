@@ -54,7 +54,7 @@
 </style>
 </head>
 <body>
-<div id="splash"><img src="giorno-logo.gif" alt="Giorno">
+<div id="splash"><img src="giorno-logo-v4.gif" alt="Giorno">
   <div id="splashBtns">
     <button type="button" id="splashGo">スタッフメニューへ</button>
     <button type="button" id="splashClose">閉じる</button>
@@ -83,8 +83,8 @@
     <span class="d">確定したシフトを見る・カレンダーに入れる</span>
   </a>
   <a class="menu-btn teal" href="https://liff.line.me/2012734423-YOqNk4Gp">
-      <span class="t">衛生チェック</span>
-      <span class="d">毎日の衛生管理チェックと計画の確認</span>
+    <span class="t">衛生チェック</span>
+    <span class="d">毎日の衛生管理チェックと計画の確認</span>
   </a>
   <a class="menu-btn wine disabled" id="adminBtn" href="https://liff.line.me/2012734423-NsDIKn5t">
     <span class="t">管理画面</span>
@@ -316,7 +316,7 @@ var IdentityBaton = (function () {
             splashImg.addEventListener('error', res, { once: true });
           });
         }
-        const wait = 5000;
+        const wait = 3500;
         let seenBefore = false;
         try { seenBefore = !!sessionStorage.getItem('portalMenuSeen'); } catch (e) {}
         if (seenBefore) {
