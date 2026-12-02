@@ -3,16 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>スタッフポータル | Giorno</title>
-<meta http-equiv="refresh" content="0; url=https://liff.line.me/2012734423-1btygsyk">
-<script>location.replace('https://liff.line.me/2012734423-1btygsyk');</script>
+<title>スタッフポータル</title>
+<meta name="theme-color" content="#0A5A0B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="スタッフポータル">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+  var LIFF_URL = 'https://liff.line.me/2012734423-1btygsyk';
+  // ホーム画面のアイコンから開かれた場合（スタンドアローン表示）は、そのままLINEへ
+  var standalone = (window.navigator.standalone === true) ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (standalone) { location.replace(LIFF_URL); }
+</script>
 <style>
-  body { font-family: sans-serif; text-align: center; padding: 3em 1em; color: #0A5A0B; }
-  a { color: #0A5A0B; font-weight: bold; }
+  body { font-family: sans-serif; margin: 0; padding: 2em 1.2em; color: #222; text-align: center; background: #fff; }
+  .logo { max-width: 240px; width: 70%; height: auto; margin-bottom: .5em; }
+  h1 { font-size: 1.25em; color: #0A5A0B; margin: .4em 0 1em; }
+  .open-btn { display: block; margin: 1.2em auto; max-width: 320px; padding: 1em;
+    background: #06C755; color: #fff; font-size: 1.15em; font-weight: bold;
+    border-radius: 12px; text-decoration: none; }
+  .howto { text-align: left; max-width: 340px; margin: 2em auto 0; background: #f4f8f4;
+    border-radius: 12px; padding: 1em 1.2em; font-size: .95em; line-height: 1.7; }
+  .howto h2 { font-size: 1em; color: #0A5A0B; margin: 0 0 .5em; }
+  .note { max-width: 340px; margin: 1em auto 0; font-size: .9em; color: #a33; line-height: 1.6; display: none; }
 </style>
 </head>
 <body>
-<p>LINEでスタッフポータルを開いています…</p>
-<p>自動で開かない場合は <a href="https://liff.line.me/2012734423-1btygsyk">こちらをタップ</a> してください。</p>
+<img class="logo" src="../portal/Logo%E4%B8%89%E3%83%84%E7%9B%AE2nd%E5%AE%8C%E6%88%90%E9%80%8F%E9%81%8E.png" alt="三ツ目珈琲">
+<h1>スタッフポータル</h1>
+<a class="open-btn" href="https://liff.line.me/2012734423-1btygsyk">LINEで開く</a>
+
+<p class="note" id="lineNote">いまはLINEの中のブラウザで開いています。ホーム画面に追加するには、右上のメニュー（︙や ⋯）から「ブラウザで開く」を選んで、Safari／Chromeで開き直してください。</p>
+
+<div class="howto">
+  <h2>ホーム画面に追加すると便利です</h2>
+  <p><strong>iPhone（Safari）</strong><br>下の共有ボタン（□に↑）→「ホーム画面に追加」</p>
+  <p><strong>Android（Chrome）</strong><br>右上のメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」</p>
+  <p>追加したアイコンをタップすると、ブラウザを経由してそのままLINEのポータルが開きます。</p>
+</div>
+
+<script>
+  if (/Line\//i.test(navigator.userAgent)) {
+    document.getElementById('lineNote').style.display = 'block';
+  }
+</script>
 </body>
 </html>
