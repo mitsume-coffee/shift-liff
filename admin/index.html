@@ -977,21 +977,36 @@ function tcDow(dateStr){
   const names = ['日', '月', '火', '水', '木', '金', '土'];
   return names[new Date(dateStr + 'T00:00:00+09:00').getDay()];
 }
+const tcCache = {}; // '店舗|yyyy-MM' -> その月の照会データ（getTimecard の同梱分を蓄える）
 async function loadTimecard(){
   if (state.tcLoading) return;
   if (!state.tcMonth) {
     const d = new Date();
     state.tcMonth = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
   }
+  $('tcTitle').textContent = state.tcMonth.replace('-', '年') + '月';
+  const key = (state.filterStore || '') + '|' + state.tcMonth;
+  // 高速化（2026-12-03）：同梱で届いた月は手元のキャッシュから即表示（往復なし）
+  if (tcCache[key]) {
+    state.tcLoaded = true;
+    renderClosing(tcCache[key]);
+    renderTimecard(tcCache[key]);
+    return;
+  }
   state.tcLoading = true;
   $('tcPrev').disabled = true; $('tcNext').disabled = true;
-  $('tcTitle').textContent = state.tcMonth.replace('-', '年') + '月';
   $('tcList').innerHTML = '<div class="loading"><span class="spinner big"></span>読み込み中…</div>';
   try {
     const data = await callApi('getTimecard', { payload: JSON.stringify({ month: state.tcMonth, storeId: state.filterStore }) });
     state.tcLoaded = true;
-    renderClosing(data);
-    renderTimecard(data);
+    if (data.months) {
+      Object.keys(data.months).forEach(function (ym) {
+        tcCache[(state.filterStore || '') + '|' + ym] = { month: ym, people: data.months[ym].people, closedThrough: data.closedThrough || '', closingStoreId: data.closingStoreId || '' };
+      });
+    }
+    const cur = tcCache[key] || data;
+    renderClosing(cur);
+    renderTimecard(cur);
   } catch (e) {
     $('tcList').innerHTML = '<div class="card">読み込みに失敗しました: ' + esc(e.message) + '</div>';
   } finally {
@@ -1053,6 +1068,7 @@ async function applyClosing(value){
     const data = await callApi('setClosing', { payload: JSON.stringify({ storeId: state.closingStoreId, closedThrough: value }) });
     state.closedThrough = data.closedThrough || '';
     showMsg('締日を ' + (state.closedThrough ? state.closedThrough + ' まで' : '未締め') + ' に変更しました。', true);
+    Object.keys(tcCache).forEach(function (k) { delete tcCache[k]; }); // 締日が変わるので照会キャッシュは捨てて取り直す
     state.tcLoaded = false;
     loadTimecard();
   } catch (e) { showMsg('締めの変更に失敗しました: ' + e.message); }
