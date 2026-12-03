@@ -294,13 +294,13 @@ async function refreshStatus(){
   }
   fillStoreSel();
   render();
-  // 高速化：今月と先月を裏で先読みしておく（一覧を開く前から取り置く。
-  // 従来は一覧を開いてから先読みを始めるため、開いてすぐの月切替が間に合わず
-  // 毎回サーバ往復になっていた。2026-12-03 本人報告「11月と12月の切替が遅い」への対応）
-  if (state && state.date) {
-    const ym0 = state.date.slice(0, 7);
-    fetchMonth(ym0).catch(function(){});
-    fetchMonth(shiftYm(ym0, -1)).catch(function(){});
+  // 高速化（2026-12-03）：getStatus が今月・先月の一覧も同梱して返すので、
+  // ここでキャッシュに入れておく。月切替（今月⇔先月）は往復ゼロで即時になる。
+  // それ以外の月は一覧を開いたときに従来どおり先読み・取得する。
+  if (state && state.months) {
+    Object.keys(state.months).forEach(function (ym) {
+      monthCache[selStore + '|' + ym] = state.months[ym];
+    });
   }
 }
 
