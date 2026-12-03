@@ -69,6 +69,8 @@
   .del-btn{width:100%; padding:12px; margin-top:10px; border:1px solid #d66; border-radius:12px; background:#fff; color:#b33; font-size:15px; cursor:pointer;}
   .del-btn.armed{background:#b33; color:#fff;}
   .loading{text-align:center; color:var(--muted); padding:30px 0; font-size:14px;}
+  .spinner{display:inline-block; width:16px; height:16px; border:2px solid #d8cfc0; border-top-color:#0A5A0B; border-radius:50%; animation:tcspin .8s linear infinite; vertical-align:-3px; margin-left:8px;}
+  @keyframes tcspin{to{transform:rotate(360deg);}}
 </style>
 </head>
 <body>
@@ -112,7 +114,7 @@
     <button class="back-btn" data-back>← 打刻にもどる</button>
     <div class="month-nav">
       <button class="back-btn" id="btnPrevMonth">← 前月</button>
-      <div class="date" id="listTitle"></div>
+      <div class="date" id="listTitle"></div><span id="listSpin" class="spinner" style="display:none"></span>
       <button class="back-btn" id="btnNextMonth">次月 →</button>
     </div>
     <div class="msg" id="listMsg"></div>
@@ -292,6 +294,14 @@ async function refreshStatus(){
   }
   fillStoreSel();
   render();
+  // 高速化：今月と先月を裏で先読みしておく（一覧を開く前から取り置く。
+  // 従来は一覧を開いてから先読みを始めるため、開いてすぐの月切替が間に合わず
+  // 毎回サーバ往復になっていた。2026-12-03 本人報告「11月と12月の切替が遅い」への対応）
+  if (state && state.date) {
+    const ym0 = state.date.slice(0, 7);
+    fetchMonth(ym0).catch(function(){});
+    fetchMonth(shiftYm(ym0, -1)).catch(function(){});
+  }
 }
 
 async function api(action, extra){
@@ -413,22 +423,34 @@ document.querySelectorAll('[data-back]').forEach(function(b){
 let listMonth = '';
 let closedThrough = ''; // 締日（ここまでは締め済み。店長が管理画面で締める）
 let monthCache = {}; // 高速化 Phase 1：月一覧のキャッシュ（前後の月を先読みして切替を往復ゼロに）
-let monthFetching = {};
+let monthFetching = {}; // 取得中の Promise（先読みと切替で同じ取得を使い回し、二重取得を防ぐ）
 function shiftYm(ym, delta){
   const p = ym.split('-');
   const d = new Date(Number(p[0]), Number(p[1]) - 1 + delta, 1);
   return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
 }
-function prefetchMonths(ym){
-  [-1, 1].forEach(function(delta){
-    const t = shiftYm(ym, delta);
-    const ck = selStore + '|' + t;
-    if (monthCache[ck] || monthFetching[ck]) return;
-    monthFetching[ck] = true;
-    api('getMonth', { month: t, store: selStore }).then(function(data){
-      monthCache[selStore + '|' + data.month] = data;
-    }).catch(function(){ }).then(function(){ delete monthFetching[ck]; });
+function fetchMonth(ym){
+  const ck = selStore + '|' + ym;
+  if (monthCache[ck]) return Promise.resolve(monthCache[ck]);
+  if (monthFetching[ck]) return monthFetching[ck];
+  const cacheRef = monthCache; // 打刻・編集でキャッシュが破棄されたら、古い取得結果は書き戻さない
+  const p = api('getMonth', { month: ym, store: selStore }).then(function(data){
+    if (monthCache === cacheRef) monthCache[selStore + '|' + data.month] = data;
+    return data;
   });
+  monthFetching[ck] = p;
+  const clear = function(){ if (monthFetching[ck] === p) delete monthFetching[ck]; };
+  p.then(clear, clear);
+  return p;
+}
+function prefetchMonths(ym){
+  [-1, 0, 1].forEach(function(delta){
+    fetchMonth(shiftYm(ym, delta)).catch(function(){});
+  });
+}
+function setListBusy(on){
+  const sp = document.getElementById('listSpin');
+  if (sp) sp.style.display = on ? 'inline-block' : 'none';
 }
 async function loadList(ym){
   const target = ym || (state && state.date ? state.date.slice(0, 7) : '');
@@ -437,10 +459,13 @@ async function loadList(ym){
     prefetchMonths(target);
     return;
   }
-  const data = await api('getMonth', ym ? { month: ym, store: selStore } : { store: selStore });
-  monthCache[selStore + '|' + data.month] = data;
-  renderList(data);
-  prefetchMonths(data.month);
+  setListBusy(true);
+  try {
+    const data = target ? await fetchMonth(target) : await api('getMonth', { store: selStore });
+    monthCache[selStore + '|' + data.month] = data;
+    renderList(data);
+    prefetchMonths(data.month);
+  } finally { setListBusy(false); }
 }
 function renderList(data){
   listMonth = data.month;
