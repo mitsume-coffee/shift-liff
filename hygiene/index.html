@@ -19,6 +19,11 @@
   .tabs button { flex: 1; border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 999px; padding: 9px 0; font-size: 14px; font-weight: 700; }
   .tabs button.on { background: #0A5A0B; color: #fff; }
   .date-line { font-size: 15px; font-weight: 700; color: #836312; margin-bottom: 10px; }
+  .date-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .date-nav button { border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 8px; padding: 6px 12px; font-size: 15px; font-weight: 700; }
+  .date-nav button:disabled { opacity: .4; }
+  .date-nav input[type="date"] { flex: 1; font-size: 16px; padding: 7px 8px; border: 1.5px solid #ccc; border-radius: 8px; background: #fff; color: #333; box-sizing: border-box; min-width: 0; }
+  .date-nav .today-btn { border-color: #836312; color: #836312; }
   .sec-title { font-size: 14px; font-weight: 700; color: #0A5A0B; margin: 16px 0 8px; }
   .card { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
   .card .item-name { font-size: 15px; font-weight: 700; line-height: 1.45; }
@@ -92,6 +97,13 @@
   </div>
 
   <section id="secToday">
+    <div class="date-nav">
+      <button type="button" id="prevDay">◀</button>
+      <input type="date" id="datePick">
+      <button type="button" id="nextDay">▶</button>
+      <button type="button" id="todayBtn" class="today-btn hidden">今日</button>
+      <span class="spinner hidden" id="dateSpin"></span>
+    </div>
     <div class="date-line" id="todayLine"></div>
     <div class="sec-title">一般的衛生管理</div>
     <div id="generalList"></div>
@@ -201,7 +213,7 @@ var IdentityBaton = (function () {
   var API_URL = 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec';
 
   var state = {
-    name: '', storeId: '', role: '', date: '',
+    name: '', storeId: '', role: '', date: '', today: '',
     plan: null, answers: {}, // key: division|item -> {result, temp, noteContent, noteResponse, by}
     ym: '', monthData: null, tab: 'today'
   };
@@ -456,11 +468,53 @@ var IdentityBaton = (function () {
     state.storeId = res.data.storeId || state.storeId;
     state.role = res.data.role || '';
     state.date = res.data.date;
+    state.today = res.data.date;
     state.plan = res.data.plan;
     applyRecords(res.data.records);
     state.ym = state.date.slice(0, 7);
     renderToday();
     renderPlan();
+    syncDateNav();
+  }
+
+  /* ---------- 日付の切り替え（デフォルトは今日。過去日の入れ忘れ対応など） ---------- */
+
+  function syncDateNav() {
+    var pick = $('datePick');
+    if (pick) pick.value = state.date;
+    var tb = $('todayBtn');
+    if (tb) tb.classList.toggle('hidden', !state.today || state.date === state.today);
+  }
+
+  function shiftDateStr(dateStr, delta) {
+    var p = String(dateStr || '').split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + delta);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  async function loadDate(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return;
+    $('dateSpin').classList.remove('hidden');
+    $('prevDay').disabled = true;
+    $('nextDay').disabled = true;
+    try {
+      var idToken = liff.getIDToken();
+      var res = await jsonp({ action: 'getDaily', idToken: idToken, storeId: state.storeId || '', date: dateStr });
+      if (res && res.ok) {
+        $('errToday').textContent = '';
+        state.date = res.data.date;
+        applyRecords(res.data.records);
+        renderToday();
+      } else {
+        $('errToday').textContent = 'その日のチェックを読み込めませんでした。';
+      }
+    } catch (e) {
+      $('errToday').textContent = '読み込みに失敗しました。電波の良いところでもう一度お試しください。';
+    }
+    syncDateNav();
+    $('dateSpin').classList.add('hidden');
+    $('prevDay').disabled = false;
+    $('nextDay').disabled = false;
   }
 
   async function loadMonth() {
@@ -592,6 +646,10 @@ var IdentityBaton = (function () {
   $('tabMonth').addEventListener('click', function () { selectTab('month'); });
   $('prevMonth').addEventListener('click', function () { shiftMonth(-1); });
   $('nextMonth').addEventListener('click', function () { shiftMonth(1); });
+  $('prevDay').addEventListener('click', function () { loadDate(shiftDateStr(state.date, -1)); });
+  $('nextDay').addEventListener('click', function () { loadDate(shiftDateStr(state.date, 1)); });
+  $('todayBtn').addEventListener('click', function () { if (state.today) loadDate(state.today); });
+  $('datePick').addEventListener('change', function () { if (this.value && this.value !== state.date) loadDate(this.value); });
 
   $('saveBtn').addEventListener('click', async function () {
     $('errToday').textContent = '';
@@ -617,7 +675,7 @@ var IdentityBaton = (function () {
     try {
       var num = await postWithConfirm({ action: 'saveCheck', date: state.date, entries: entries });
       $('status').textContent = num ? '保存しました' : '保存の確認ができませんでした。一覧で確認してください。';
-      await loadInitial();
+      await loadDate(state.date);
     } catch (e) {
       $('errToday').textContent = '保存に失敗しました。電波の良いところでもう一度お試しください。';
     }
