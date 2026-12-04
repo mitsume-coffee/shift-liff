@@ -51,6 +51,7 @@
   .menu-btn.green{background:var(--green);} .menu-btn.olive{background:var(--olive);}
   .menu-btn.blue{background:#2b6cb0;} .menu-btn.slate{background:#595959;} .menu-btn.wine{background:var(--wine);}
   .menu-btn.purple{background:#7050a0;}
+  .menu-btn.charcoal{background:#3a3a3a;}
   .badge.scope{background:#f3e8ee; color:var(--wine); border:1px solid var(--wine);}
   .btn-portal{background:#fff; border:1px solid var(--line); color:var(--muted); margin:0 0 12px;}
   .store-filter{display:flex; align-items:center; gap:8px; margin:0 0 12px;}
@@ -133,12 +134,13 @@
 
     <!-- 管理ポータル -->
     <section id="secPortal">
-      <div class="menu-btn blue" onclick="showView('timecard')"><span class="t">タイムカード照会</span><span class="d">全員分の打刻を見る</span></div>
-      <div class="menu-btn wine" onclick="showView('reports')"><span class="t">壊れ物報告</span><span class="d">報告の一覧と対応状況を見る</span></div>
-      <div class="menu-btn green" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（ロール・管理店舗）</span></div>
-      <div class="menu-btn slate" onclick="showView('period')"><span class="t">期間</span><span class="d">シフト募集の期間（期間マスター）</span></div>
-      <div class="menu-btn olive" onclick="showView('store')"><span class="t">店舗管理</span><span class="d">顧客・店舗ごとの設定、店舗の追加</span></div>
-      <div class="menu-btn purple" onclick="showView('shift')"><span class="t">シフトを作る</span><span class="d">店舗を選んで、AIの案を直して確定（準備中）</span></div>
+      <div class="menu-btn blue" id="menuTimecard" onclick="showView('timecard')"><span class="t">タイムカード照会</span><span class="d">全員分の打刻を見る</span></div>
+      <div class="menu-btn wine" id="menuReports" onclick="showView('reports')"><span class="t">壊れ物報告</span><span class="d">報告の一覧と対応状況を見る</span></div>
+      <div class="menu-btn green" id="menuEmp" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（ロール・管理店舗）</span></div>
+      <div class="menu-btn slate" id="menuPeriod" onclick="showView('period')"><span class="t">期間</span><span class="d">シフト募集の期間（期間マスター）</span></div>
+      <div class="menu-btn olive" id="menuStore" onclick="showView('store')"><span class="t">店舗管理</span><span class="d">顧客・店舗ごとの設定、店舗の追加</span></div>
+      <div class="menu-btn purple" id="menuShift" onclick="showView('shift')"><span class="t">シフトを作る</span><span class="d">店舗を選んで、AIの案を直して確定（準備中）</span></div>
+      <div class="menu-btn charcoal hidden" id="menuPerms" onclick="showView('perms')"><span class="t">権限設定</span><span class="d">機能ごとに、店長以上に開けるか設定（オーナーのみ）</span></div>
     </section>
 
     <!-- シフトを作る（準備中） -->
@@ -239,6 +241,13 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- 権限設定（オーナーのみ） -->
+    <section id="secPerms" class="hidden">
+      <div id="permsList"><div class="loading">読み込み中…</div></div>
+      <button class="btn btn-save" id="btnSavePerms" onclick="savePerms()">権限を保存</button>
+      <p class="note">機能ごとに「店長以上に開けるか」を決められます。オーナー（全社管理）は常に全機能を使えます。この「権限設定」と「店舗の追加」は常時オーナーのみです。</p>
     </section>
   </div>
 
@@ -390,7 +399,8 @@ const state = { idToken:'', name:'', admin:null, employees:[], periods:[], setti
                 tcMonth:'', tcLoaded:false, candidatesLoaded:false, candidatesLoading:false,
                 reports:[], reportsLoading:false,
                 stores:[], customerName:'', customerId:'', homeStoreId:'S001', myScope:'',
-                currentStore:'', storeSettings:{}, filterStore:'', editPeriodStore:'' };
+                currentStore:'', storeSettings:{}, filterStore:'', editPeriodStore:'',
+                perms:{}, permFeatures:[] };
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -433,6 +443,7 @@ async function init(){
     const data = await callApi('getAdmin');
     state.admin = data.admin; state.employees = data.employees || [];
     state.periods = data.periods || []; state.settings = data.settings || {};
+    state.perms = data.perms || {};
     state.stores = data.stores || []; state.customerName = data.customerName || '';
     state.customerId = data.customerId || ''; state.homeStoreId = data.homeStoreId || 'S001';
     state.myScope = (data.admin && data.admin.scope) || '';
@@ -444,6 +455,7 @@ async function init(){
     $('viewLoading').classList.add('hidden');
     $('viewMain').classList.remove('hidden');
     $('who').textContent = state.admin.name + ' さん（' + state.admin.role + '）';
+    applyPermVisibility();
     fillStoreSelects();
     renderEmpList(); renderPeriodList(); renderStoreHome();
     try { history.replaceState({ v: 'portal' }, ''); } catch (e) {}
@@ -491,7 +503,26 @@ async function reloadData(){
 /* 戻るボタン対策（2026-12-02 本人要望）：画面切り替えと編集画面を履歴に積み、
    端末の戻るで「各画面→管理ポータル→スタッフメニュー」と一段ずつ戻れるようにする。
    履歴を積まないと、戻るが前ページ（スタッフメニュー）まで一気に飛んでいた。 */
+/* 機能権限（2026-12-04）：画面と機能の対応。権限が無い画面には入らせない */
+const VIEW_FEATURE = { timecard:'timecard', reports:'reports', emp:'emp', period:'period', store:'store', shift:'shift' };
+function viewAllowed(view){
+  if (view === 'portal') return true;
+  if (view === 'perms') return state.myScope === 'all'; // 権限設定は常時オーナーのみ
+  const f = VIEW_FEATURE[view];
+  if (!f) return true;
+  return state.perms[f] !== false;
+}
+function applyPermVisibility(){
+  const map = { menuTimecard:'timecard', menuReports:'reports', menuEmp:'emp', menuPeriod:'period', menuStore:'store', menuShift:'shift' };
+  Object.keys(map).forEach(function(id){
+    const el = $(id);
+    if (el) el.classList.toggle('hidden', state.perms[map[id]] === false);
+  });
+  const mp = $('menuPerms');
+  if (mp) mp.classList.toggle('hidden', state.myScope !== 'all');
+}
 function showView(view, fromPop){
+  if (!viewAllowed(view)) view = 'portal';
   if (view !== state.view && !fromPop) {
     try { history.pushState({ v: view }, ''); } catch (e) {}
   }
@@ -503,10 +534,49 @@ function showView(view, fromPop){
   $('secReports').classList.toggle('hidden', view !== 'reports');
   $('secStore').classList.toggle('hidden', view !== 'store');
   $('secShift').classList.toggle('hidden', view !== 'shift');
+  $('secPerms').classList.toggle('hidden', view !== 'perms');
   if (view === 'timecard' && !state.tcLoaded) loadTimecard();
   if (view === 'reports') loadReports();
   if (view === 'shift') renderShiftStores();
+  if (view === 'perms') loadPerms();
   window.scrollTo(0, 0);
+}
+
+/***** 権限設定（オーナーのみ） *****/
+async function loadPerms(){
+  try {
+    const data = await callApi('getPerms');
+    state.permFeatures = data.features || [];
+    renderPerms();
+  } catch (e) { showMsg('権限の読み込みに失敗しました: ' + e.message); }
+}
+function renderPerms(){
+  const box = $('permsList');
+  if (!state.permFeatures.length) { box.innerHTML = '<div class="card">機能がありません。</div>'; return; }
+  box.innerHTML = state.permFeatures.map(function(f){
+    return '<div class="card"><div class="emp-name">' + esc(f.name) + '</div>' +
+      '<label class="flabel">使える人</label>' +
+      '<select id="perm_' + esc(f.id) + '">' +
+      '<option value="owner"' + (f.level === 'owner' ? ' selected' : '') + '>オーナーのみ</option>' +
+      '<option value="manager"' + (f.level === 'manager' ? ' selected' : '') + '>店長以上</option>' +
+      '</select></div>';
+  }).join('');
+}
+async function savePerms(){
+  const levels = {};
+  state.permFeatures.forEach(function(f){
+    const sel = $('perm_' + f.id);
+    if (sel) levels[f.id] = sel.value;
+  });
+  setSaving(true, 'btnSavePerms', '権限を保存');
+  try {
+    const data = await callApi('savePerms', { payload: JSON.stringify({ levels: levels }) });
+    state.permFeatures = data.features || state.permFeatures;
+    if (data.perms) { state.perms = data.perms; applyPermVisibility(); }
+    renderPerms();
+    showMsg('権限を保存しました。', true);
+  } catch (e) { showMsg('権限の保存に失敗しました: ' + e.message); }
+  setSaving(false, 'btnSavePerms', '権限を保存');
 }
 
 /***** 保存中の二重押し防止 *****/
@@ -1043,7 +1113,9 @@ function renderClosing(data){
   const end = monthEndOf_(state.tcMonth);
   const thisClosed = closed && end <= closed;
   let html = '<span>締日: <b>' + (closed ? esc(closed) + ' まで締め済み' : '未締め') + '</b></span>';
-  if (thisClosed) {
+  if (state.perms.closing === false) {
+    html += '<span class="note">締め／リオープンはオーナーのみです</span>';
+  } else if (thisClosed) {
     html += '<button type="button" class="tool-btn" onclick="doReopen()">この月をリオープン</button>';
   } else {
     html += '<button type="button" class="tool-btn" onclick="doClose()">この月を締める</button>';
