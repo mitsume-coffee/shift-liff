@@ -190,8 +190,27 @@
         <button type="button" id="tcNext" onclick="shiftTcMonth(1)">▶</button>
       </div>
       <div id="tcClosing" class="closing-bar"></div>
+      <div class="card hidden" id="tcEditCard">
+        <div class="emp-name" id="tcEditTitle">タイムカード修正</div>
+        <div class="two">
+          <div><label class="flabel">出社</label><input type="time" id="tcIn"></div>
+          <div><label class="flabel">退社</label><input type="time" id="tcOut"></div>
+        </div>
+        <div class="two">
+          <div><label class="flabel">休憩（分）</label><input type="number" id="tcBreak" inputmode="numeric" min="0" max="720"></div>
+          <div><label class="flabel">休暇</label><select id="tcLeave">
+            <option value="">なし</option><option>年休</option><option>半休</option><option>忌引</option><option>欠勤</option><option>他種</option>
+          </select></div>
+        </div>
+        <p class="note" id="tcEditNote"></p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <button type="button" class="tool-btn on" id="tcSaveBtn" onclick="saveTcEdit()">保存する</button>
+          <button type="button" class="tool-btn" onclick="closeTcEdit()">キャンセル</button>
+          <button type="button" class="mini-btn" id="tcDelBtn" style="margin-top:0;" onclick="deleteTcEdit()">この記録を削除</button>
+        </div>
+      </div>
       <div id="tcList"><div class="loading">読み込み中…</div></div>
-      <p class="note">全員分の打刻記録です。出社・退社は修正後の時刻（給与計算に使う方）で、実際に押した時刻と違う日は「打刻」の時刻も小さく出ます。</p>
+      <p class="note">全員分の打刻記録です。出社・退社は修正後の時刻（給与計算に使う方）で、実際に押した時刻と違う日は「打刻」の時刻も小さく出ます。各行の「修正」から時刻・休憩・休暇を直せます（締めた日以前は直せません）。</p>
     </section>
 
     <!-- 壊れ物報告 -->
@@ -1145,16 +1164,20 @@ async function applyClosing(value){
     loadTimecard();
   } catch (e) { showMsg('締めの変更に失敗しました: ' + e.message); }
 }
+let tcCurrentPeople = [];
 function renderTimecard(data){
+  closeTcEdit(); // 月や店舗が切り替わったら、開いていた修正カードは閉じる
   const box = $('tcList');
   const people = data.people || [];
+  tcCurrentPeople = people;
   if (!people.length) { box.innerHTML = '<div class="card">この月の記録はありません。</div>'; return; }
-  box.innerHTML = people.map(function(p){
-    const rows = p.records.map(function(r){
+  box.innerHTML = people.map(function(p, pi){
+    const rows = p.records.map(function(r, ri){
       const md = Number(r.date.slice(5, 7)) + '/' + Number(r.date.slice(8, 10)) + ' (' + tcDow(r.date) + ')';
       const raw = [];
       if (r.rawIn && r.rawIn !== r.inTime) raw.push('出' + r.rawIn);
       if (r.rawOut && r.rawOut !== r.outTime) raw.push('退' + r.rawOut);
+      const editBtn = p.lineId ? '<br><button type="button" class="tool-btn" style="padding:3px 10px; font-size:12px;" onclick="openTcEdit(' + pi + ',' + ri + ')">修正</button>' : '';
       return '<tr>' +
         '<td>' + md + '</td>' +
         '<td>' + esc(r.storeName || '') + '</td>' +
@@ -1162,7 +1185,7 @@ function renderTimecard(data){
         '<td>' + (r.open ? '<span class="tc-open">未退社</span>' : esc(r.outTime || '—')) + '</td>' +
         '<td>' + (r.inTime && r.outTime ? r.breakMin + '分' : '—') + '</td>' +
         '<td>' + (r.workMin !== null && r.workMin !== undefined ? fmtHours(r.workMin) + 'h' : '—') + '</td>' +
-        '<td class="raw">' + (raw.length ? '打刻 ' + esc(raw.join(' ')) : '') + '</td>' +
+        '<td class="raw">' + (raw.length ? '打刻 ' + esc(raw.join(' ')) : '') + editBtn + '</td>' +
         '</tr>';
     }).join('');
     return '<div class="card"><div class="emp-name">' + esc(p.name) +
@@ -1170,6 +1193,74 @@ function renderTimecard(data){
       '<table class="tc-table"><tr><th>日</th><th>店舗</th><th>出社</th><th>退社</th><th>休憩</th><th>実働</th><th></th></tr>' +
       rows + '</table></div>';
   }).join('');
+}
+
+/***** タイムカード照会からの修正（2026-12-05） *****/
+let tcEditCtx = null;
+function openTcEdit(pi, ri){
+  const p = tcCurrentPeople[pi];
+  const r = p && p.records[ri];
+  if (!p || !r) return;
+  tcEditCtx = { lineId: p.lineId, name: p.name, date: r.date, storeId: r.storeId || state.closingStoreId || state.filterStore || '' };
+  $('tcEditTitle').textContent = p.name + ' さん ' + r.date.replace(/-/g, '/') + ' の修正';
+  $('tcIn').value = r.inTime || '';
+  $('tcOut').value = r.outTime || '';
+  $('tcBreak').value = r.breakMin || 0;
+  $('tcLeave').value = r.leave || '';
+  const raw = [];
+  if (r.rawIn) raw.push('出社 ' + r.rawIn);
+  if (r.rawOut) raw.push('退社 ' + r.rawOut);
+  const locked = !!(state.closedThrough && r.date <= state.closedThrough);
+  $('tcEditNote').textContent =
+    (raw.length ? '実際に押した時刻: ' + raw.join(' / ') + '（修正しても打刻時刻は変わりません）。' : '') +
+    (locked ? 'この日は締め済みのため修正できません（リオープンが必要です）。' : '');
+  $('tcSaveBtn').disabled = locked;
+  $('tcDelBtn').disabled = locked;
+  $('tcEditCard').classList.remove('hidden');
+  $('tcEditCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function closeTcEdit(){
+  tcEditCtx = null;
+  $('tcEditCard').classList.add('hidden');
+}
+async function saveTcEdit(){
+  if (!tcEditCtx || state.saving) return;
+  state.saving = true;
+  const btn = $('tcSaveBtn');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>保存中…';
+  try {
+    await callApi('saveTimecardRecord', { payload: JSON.stringify({
+      lineId: tcEditCtx.lineId, date: tcEditCtx.date, storeId: tcEditCtx.storeId,
+      inTime: $('tcIn').value, outTime: $('tcOut').value,
+      breakMin: Number($('tcBreak').value || 0), leave: $('tcLeave').value
+    }) });
+    showMsg('タイムカードを修正しました。', true);
+    closeTcEdit();
+    Object.keys(tcCache).forEach(function (k) { delete tcCache[k]; }); // 直したので照会キャッシュは捨てて取り直す
+    state.tcLoaded = false;
+    loadTimecard();
+  } catch (e) { showMsg('修正に失敗しました: ' + e.message); }
+  finally { state.saving = false; btn.disabled = false; btn.innerHTML = orig; }
+}
+async function deleteTcEdit(){
+  if (!tcEditCtx || state.saving) return;
+  if (!confirm(tcEditCtx.name + ' さん ' + tcEditCtx.date.replace(/-/g, '/') + ' の記録を削除します。よろしいですか？')) return;
+  state.saving = true;
+  const btn = $('tcDelBtn');
+  btn.disabled = true;
+  try {
+    await callApi('deleteTimecardRecord', { payload: JSON.stringify({
+      lineId: tcEditCtx.lineId, date: tcEditCtx.date, storeId: tcEditCtx.storeId
+    }) });
+    showMsg('記録を削除しました。', true);
+    closeTcEdit();
+    Object.keys(tcCache).forEach(function (k) { delete tcCache[k]; });
+    state.tcLoaded = false;
+    loadTimecard();
+  } catch (e) { showMsg('削除に失敗しました: ' + e.message); }
+  finally { state.saving = false; btn.disabled = false; }
 }
 
 /***** 連動と地図のイベント *****/
