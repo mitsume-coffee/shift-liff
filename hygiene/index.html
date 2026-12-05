@@ -413,9 +413,15 @@ var IdentityBaton = (function () {
     $('monthLegend').textContent = legend + '（●は特記事項あり）';
     var lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
     var todayStr = state.date;
+    function tempOf(rec, kw) {
+      if (!rec || !rec.temps) return '';
+      var ks = Object.keys(rec.temps);
+      for (var ti = 0; ti < ks.length; ti++) { if (ks[ti].indexOf(kw) >= 0) return rec.temps[ks[ti]]; }
+      return '';
+    }
     var html = '<table class="matrix"><tr><th>日</th>';
     data.generalItems.forEach(function (n, i) { html += '<th>' + (i + 1) + '</th>'; });
-    html += '<th>重要</th></tr>';
+    html += '<th>冷蔵</th><th>冷凍</th><th>重要</th></tr>';
     for (var day = 1; day <= lastDay; day++) {
       var key = ('0' + day).slice(-2);
       var dstr = ym + '-' + key;
@@ -426,19 +432,15 @@ var IdentityBaton = (function () {
         var v = rec && rec.general ? rec.general[n] : '';
         html += '<td>' + (v === '×' ? '<span class="bad">×</span>' : (v || '')) + '</td>';
       });
+      var ct = tempOf(rec, '冷蔵'), ft = tempOf(rec, '冷凍');
+      html += '<td>' + (ct !== '' && ct !== null && ct !== undefined ? esc(String(ct)) + '℃' : '') + '</td>';
+      html += '<td>' + (ft !== '' && ft !== null && ft !== undefined ? esc(String(ft)) + '℃' : '') + '</td>';
       html += '<td>' + (rec ? (rec.critical ? rec.critical + '件' : '') + (rec.hasNote ? '<span class="note-dot">●</span>' : '') : '') + '</td></tr>';
     }
     html += '</table>';
     $('monthTable').innerHTML = html;
-    var tlines = [];
-    for (var tday = 1; tday <= lastDay; tday++) {
-      var trec = data.days[('0' + tday).slice(-2)];
-      if (trec && trec.temps && Object.keys(trec.temps).length) {
-        var parts = Object.keys(trec.temps).map(function (n) { return esc(n.replace('の温度の確認', '')) + ' ' + esc(trec.temps[n]) + '℃'; });
-        tlines.push(tday + '日：' + parts.join(' ／ '));
-      }
-    }
-    $('monthTemps').innerHTML = tlines.length ? '<div style="font-weight:700; color:#836312;">温度の記録</div>' + tlines.map(function (l) { return '<div>' + l + '</div>'; }).join('') : '';
+    // 温度は表の中（冷蔵・冷凍の列）に出すよう変更（2026-12-05 本人依頼）。下の別表示は廃止
+    $('monthTemps').innerHTML = '';
     if (data.review) {
       $('reviewText').textContent = data.review.text || '（まだ書かれていません）';
       $('reviewBy').textContent = data.review.by ? ('記入：' + data.review.by + '（' + data.review.at + '）') : '';
