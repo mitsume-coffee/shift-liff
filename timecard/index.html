@@ -6,8 +6,9 @@
 <title>タイムカード | Mitsume Coffee</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
+  :root { --brand: #0A5A0B; --brand-sub: #836312; --brand-accent: #FFED00; }
   :root{
-    --green:#0A5A0B; --yellow:#FFED00; --olive:#836312;
+    --green:var(--brand); --yellow:var(--brand-accent); --olive:var(--brand-sub);
     --ink:#243024; --muted:#6b726b; --line:#e3e0d2; --bg:#f7f4e9;
     --blue:#2b6cb0;
   }
@@ -69,7 +70,7 @@
   .del-btn{width:100%; padding:12px; margin-top:10px; border:1px solid #d66; border-radius:12px; background:#fff; color:#b33; font-size:15px; cursor:pointer;}
   .del-btn.armed{background:#b33; color:#fff;}
   .loading{text-align:center; color:var(--muted); padding:30px 0; font-size:14px;}
-  .spinner{display:inline-block; width:16px; height:16px; border:2px solid #d8cfc0; border-top-color:#0A5A0B; border-radius:50%; animation:tcspin .8s linear infinite; vertical-align:-3px; margin-left:8px;}
+  .spinner{display:inline-block; width:16px; height:16px; border:2px solid #d8cfc0; border-top-color:var(--brand); border-radius:50%; animation:tcspin .8s linear infinite; vertical-align:-3px; margin-left:8px;}
   @keyframes tcspin{to{transform:rotate(360deg);}}
 </style>
 </head>
@@ -218,10 +219,115 @@ var IdentityBaton = (function () {
   return { read: read, write: write, apply: apply, setStore: setStore };
 })();
 </script>
+<!-- ===== 共通：店舗キーと店舗設定（中央レジストリ解決） =====
+  仕様（2026-12-06 汎用化 Step 1）:
+  - 店舗キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001-S001' の順で決める。
+  - 中央レジストリ https://staff.giorno.co.jp/shops.json から {店名, テーマ, ロゴ, GAS URL群} を取得する。
+  - 取得できない場合は同梱の既定値（三ツ目珈琲）で動く（現行互換）。
+  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する（Chrome のテーマ選択と同じ考え方）。
+  - LIFF ID は全店共通（Giorno のチャネル）なので画面固定のまま。店の振り分けは ID トークンの送り先 GAS で行う。
+  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。店舗キー自体は合言葉ではない（推測されても悪さはできない）。
+-->
+<script>
+var ShopConfig = (function () {
+  var DEFAULT_KEY = 'M10001-S001';
+  var KEY_STORE = 'tenchoShopKeyV1';
+  var REGISTRY_URL = 'https://staff.giorno.co.jp/shops.json';
+  var THEMES = {
+    green:    { brand: '#0A5A0B', sub: '#836312', accent: '#FFED00' },
+    wine:     { brand: '#6D1226', sub: '#8A6D3B', accent: '#F5E6C8' },
+    navy:     { brand: '#1F3A5F', sub: '#5B7BA5', accent: '#FFD34D' },
+    charcoal: { brand: '#3A3A3A', sub: '#8A8A8A', accent: '#FFED00' }
+  };
+  var FALLBACK = {
+    'M10001-S001': {
+      name: '三ツ目珈琲', theme: 'green', logo: '',
+      api: {
+        shift: 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec',
+        timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
+        report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
+        admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
+        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+      }
+    }
+  };
+  function resolveKey() {
+    try {
+      var q = new URLSearchParams(location.search).get('shop');
+      if (q) { sessionStorage.setItem(KEY_STORE, q); return q; }
+      var s = sessionStorage.getItem(KEY_STORE);
+      if (s) return s;
+    } catch (e) { }
+    return DEFAULT_KEY;
+  }
+  var shopKey = resolveKey();
+  var current = null;
+  function applyTheme(name) {
+    var t = THEMES[name] || THEMES.green;
+    var root = document.documentElement.style;
+    root.setProperty('--brand', t.brand);
+    root.setProperty('--brand-sub', t.sub);
+    root.setProperty('--brand-accent', t.accent);
+  }
+  function applyBranding(cfg) {
+    applyTheme(cfg.theme || 'green');
+    if (!cfg.name || cfg.name === '三ツ目珈琲') return;
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var alt = imgs[i].getAttribute('alt') || '';
+      if (alt.indexOf('三ツ目珈琲') < 0) continue;
+      if (cfg.logo) {
+        imgs[i].src = cfg.logo;
+        imgs[i].setAttribute('alt', cfg.name);
+      } else {
+        var span = document.createElement('span');
+        span.textContent = cfg.name;
+        span.style.cssText = 'font-size:19px;font-weight:700;color:var(--brand);';
+        imgs[i].parentNode.replaceChild(span, imgs[i]);
+      }
+    }
+  }
+  function decorateLinks() {
+    if (shopKey === DEFAULT_KEY) return;
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var href = as[i].getAttribute('href') || '';
+      if (href.indexOf('https://liff.line.me/') === 0 || href.indexOf('/portal/') >= 0) {
+        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(shopKey));
+      }
+    }
+  }
+  function onReady(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  var ready = Promise.race([fetch(REGISTRY_URL, { cache: 'no-cache' }), new Promise(function (res) { setTimeout(function () { res(null); }, 3000); })])
+    .then(function (r) { return r.json(); })
+    .then(function (reg) {
+      var cfg = (reg && reg.shops && reg.shops[shopKey]) || FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    })
+    .catch(function () {
+      var cfg = FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    });
+  return {
+    key: shopKey,
+    ready: ready,
+    get: function () { return current; },
+    apiFor: function (name) { return current && current.api ? (current.api[name] || '') : ''; },
+    themes: THEMES
+  };
+})();
+</script>
 
 <script>
 const LIFF_ID = '2012734423-JWdExkSG';
-const API_URL = 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec';
+var API_URL = 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec';
 
 let idToken = '', myName = '';
 let state = null;         // getStatus の結果
@@ -262,7 +368,7 @@ function showNoAccess(){
   document.body.innerHTML =
     '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#f7f7f2;">' +
     '<div style="text-align:center;max-width:340px;">' +
-    '<div style="font-size:19px;font-weight:700;color:#0A5A0B;margin-bottom:14px;">アクセス権がありません</div>' +
+    '<div style="font-size:19px;font-weight:700;color:var(--brand);margin-bottom:14px;">アクセス権がありません</div>' +
     '<div style="font-size:15px;line-height:1.8;color:#333;">管理者に設定をしてもらってください。</div>' +
     '</div></div>';
 }
@@ -576,6 +682,7 @@ document.getElementById('storeSel').addEventListener('change', async function(){
 (async function init(){
   try {
     await liff.init({ liffId: LIFF_ID });
+    await ShopConfig.ready; var __u = ShopConfig.apiFor('timecard'); if (__u) API_URL = __u;
     if (!liff.isLoggedIn()) { liff.login(); return; }
     idToken = liff.getIDToken();
     const batonI = IdentityBaton.read();
