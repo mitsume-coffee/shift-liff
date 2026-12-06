@@ -1095,22 +1095,21 @@ function renderSubsView(){
     days.push(cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2));
     cur.setDate(cur.getDate() + 1);
   }
-  let html = '<div style="overflow-x:auto;"><table class="subs-table"><tr><th class="name">名前</th>';
+  const emps = state.shiftSetup.employees;
+  const hasAny = {};
+  emps.forEach(function(e){ hasAny[e.id] = Object.keys(state.shiftSubs[e.id] || {}).length > 0; });
+  let html = '<div style="overflow-x:auto;"><table class="subs-table"><tr><th class="name">日付</th>';
+  emps.forEach(function(e){ html += '<th>' + esc(e.surname) + '</th>'; });
+  html += '</tr>';
   days.forEach(function(ds){
     const wd = wdChar_(ds);
-    html += '<th class="' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + ds.slice(8) + '<br>' + wd + '</th>';
-  });
-  html += '</tr>';
-  state.shiftSetup.employees.forEach(function(e){
-    const subs = state.shiftSubs[e.id] || {};
-    const hasAny = Object.keys(subs).length > 0;
-    html += '<tr><td class="name">' + esc(e.surname) + '</td>';
-    days.forEach(function(ds){
+    html += '<tr><td class="name ' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + ds.slice(5).replace('-', '/') + '（' + wd + '）</td>';
+    emps.forEach(function(e){
       if (closed[ds]) { html += '<td class="closed"></td>'; return; }
-      const s = subs[ds];
+      const s = (state.shiftSubs[e.id] || {})[ds];
       if (s && s.state === 'ok') html += '<td>' + esc(s.start) + '-' + esc(s.end) + '</td>';
       else if (s && s.state === 'off') html += '<td>✖️</td>';
-      else if (hasAny) html += '<td>-</td>';
+      else if (hasAny[e.id]) html += '<td>-</td>';
       else html += '<td></td>';
     });
     html += '</tr>';
