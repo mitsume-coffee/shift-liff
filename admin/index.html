@@ -121,6 +121,18 @@
   .shift-table td.sun{color:#c0392b;} .shift-table td.sat{color:#2471a3;}
   .shift-table .warn{color:#c0392b; font-weight:bold;}
   .shift-table .lock{font-size:10px;}
+
+  .day-card{padding:10px 12px;}
+  .day-closed{padding:8px 12px; color:var(--muted); font-size:13px;}
+  .day-head{font-weight:bold; margin-bottom:2px;}
+  .slot-row{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:11px 6px; border-top:1px solid var(--line); cursor:pointer; font-size:14px;}
+  .slot-row:active{background:rgba(127,127,127,.15);}
+  .slot-frame{color:var(--muted); font-size:13px;}
+  .slot-who{font-weight:bold; text-align:right;}
+  .slot-who.warn{color:#c0392b;}
+  .person-row{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:11px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; cursor:pointer; font-size:14px;}
+  .person-row.sel{background:rgba(127,127,127,.14); border-color:var(--muted); font-weight:bold;}
+  .btn-mini{padding:7px 12px; font-size:13px; margin-top:8px;}
 </style>
 </head>
 <body>
@@ -166,15 +178,15 @@
           <button class="btn" id="btnSaveShift" onclick="saveShift()">保存する</button>
           <button class="btn btn-primary" id="btnConfirmShift" onclick="confirmShift()">確定する</button>
         </div>
-        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックしたセルは残ります）。セルをタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
+        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックした分は残ります）。各日の行をタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
+        <div id="shiftSummary" class="emp-sub" style="line-height:1.8;"></div>
       </div>
-      <div id="shiftUnfilled"></div>
-      <div class="card" style="overflow-x:auto; padding:10px;">
-        <table id="shiftTable" class="shift-table"></table>
-      </div>
+      <div id="shiftDays"></div>
       <div class="card hidden" id="shiftEditCard">
         <div class="emp-name" id="shiftEditTitle"></div>
         <div id="shiftEditInfo" class="emp-sub" style="line-height:1.7;"></div>
+        <label class="flabel">入れる人（タップで選択）</label>
+        <div id="shiftEditPeople"></div>
         <label class="flabel">枠</label>
         <select id="shiftEditFrame" onchange="onShiftEditFrameChange()"></select>
         <div class="two">
@@ -1063,7 +1075,7 @@ async function loadShiftData(){
     state.shiftDirty = false;
     state.shiftArm = '';
     renderShiftStatus(data);
-    renderShiftTable();
+    renderShiftDays();
   } catch (e) { showMsg('シフトデータの読み込みに失敗しました: ' + e.message); }
 }
 function renderShiftStatus(data){
@@ -1080,65 +1092,48 @@ function shiftAvailCount_(empId, closed){
   Object.keys(days).forEach(function(ds){ if (!closed[ds] && days[ds].state === 'ok') n++; });
   return n;
 }
-function renderShiftTable(){
+function renderShiftDays(){
   const p = shiftPeriod_();
-  const table = $('shiftTable');
-  if (!p || !state.shiftSetup) { table.innerHTML = ''; $('shiftUnfilled').innerHTML = ''; return; }
-  const emps = state.shiftSetup.employees;
+  const box = $('shiftDays');
+  if (!p || !state.shiftSetup) { box.innerHTML = ''; $('shiftSummary').innerHTML = ''; return; }
   const closed = shiftClosedDays_();
+  const emps = state.shiftSetup.employees;
   const assignedCount = {};
   Object.keys(state.shiftRows).forEach(function(k){ const r = state.shiftRows[k]; assignedCount[r.empId] = (assignedCount[r.empId] || 0) + 1; });
-  let html = '<tr><th>日</th><th>曜</th>' + emps.map(function(e){
-    return '<th>' + esc(e.surname) + '<br>' + (assignedCount[e.id] || 0) + '/' + shiftAvailCount_(e.id, closed) + '日</th>';
-  }).join('') + '</tr>';
-  const unfilled = [];
+  $('shiftSummary').innerHTML = '割当日数：' + emps.map(function(e){ return esc(e.surname) + ' ' + (assignedCount[e.id] || 0) + '/' + shiftAvailCount_(e.id, closed) + '日'; }).join(' ・ ');
+  const frames = state.shiftSetup.frames;
+  const empName = {};
+  emps.forEach(function(e){ empName[e.id] = e.surname; });
+  let html = '';
   const cur = new Date(p.start + 'T00:00:00');
   const last = new Date(p.end + 'T00:00:00');
   while (cur <= last) {
     const ds = cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2);
     const wd = wdChar_(ds);
-    const isClosed = !!closed[ds];
-    // 未充足チェック
-    let miss = [];
-    if (!isClosed) {
-      state.shiftSetup.frames.filter(function(f){ return f.weekday === wd; }).forEach(function(f){
-        const filled = Object.keys(state.shiftRows).filter(function(k){ const r = state.shiftRows[k]; return r.date === ds && r.frameId === f.id; }).length;
-        if (filled < f.count) miss.push({ frame: f, missing: f.count - filled });
+    const label = ds.slice(5).replace('-', '/') + '（' + wd + '）';
+    if (closed[ds]) {
+      html += '<div class="card day-closed">' + label + '　定休日</div>';
+    } else {
+      let rowsHtml = '';
+      frames.filter(function(f){ return f.weekday === wd; }).forEach(function(f){
+        const rs = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; }).filter(function(r){ return r.date === ds && r.frameId === f.id; });
+        if (!rs.length) {
+          rowsHtml += '<div class="slot-row" onclick="openSlotEdit(\'' + ds + '\',\'' + f.id + '\')"><span class="slot-frame">' + esc(f.name) + ' ' + esc(f.start) + '-' + esc(f.end) + '</span><span class="slot-who warn">⚠ まだ決まっていません</span></div>';
+        } else {
+          rs.forEach(function(r){
+            rowsHtml += '<div class="slot-row" onclick="openSlotEdit(\'' + ds + '\',\'' + f.id + '\')"><span class="slot-frame">' + esc(f.name) + '</span><span class="slot-who">' + esc(empName[r.empId] || r.empId) + ' ' + esc(r.start) + '-' + esc(r.end) + (r.lock ? ' 🔒' : '') + '</span></div>';
+          });
+        }
       });
+      Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; }).filter(function(r){ return r.date === ds && !r.frameId; }).forEach(function(r){
+        rowsHtml += '<div class="slot-row" onclick="openRowEdit(\'' + ds + '\',\'' + r.empId + '\')"><span class="slot-frame">追加</span><span class="slot-who">' + esc(empName[r.empId] || r.empId) + ' ' + esc(r.start) + '-' + esc(r.end) + (r.lock ? ' 🔒' : '') + '</span></div>';
+      });
+      html += '<div class="card day-card"><div class="day-head">' + label + '</div>' + rowsHtml +
+        '<button class="btn btn-mini" onclick="openAddEdit(\'' + ds + '\')">＋ 人を追加</button></div>';
     }
-    miss.forEach(function(m){ unfilled.push({ date: ds, frame: m.frame, missing: m.missing }); });
-    html += '<tr' + (isClosed ? ' class="closed"' : '') + '><td>' + ds.slice(5).replace('-', '/') + (miss.length ? ' <span class="warn">⚠</span>' : '') + '</td>' +
-      '<td class="' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + wd + '</td>' +
-      emps.map(function(e){
-        const r = state.shiftRows[ds + '|' + e.id];
-        const txt = r ? (r.start.replace(/:/g, '') + '-' + r.end.replace(/:/g, '') + (r.lock ? ' <span class="lock">🔒</span>' : '')) : '';
-        return '<td class="cell" onclick="openShiftEdit(\'' + ds + '\',\'' + e.id + '\')">' + txt + '</td>';
-      }).join('') + '</tr>';
     cur.setDate(cur.getDate() + 1);
   }
-  table.innerHTML = html;
-  renderShiftUnfilled(unfilled, closed);
-}
-function renderShiftUnfilled(unfilled, closed){
-  const box = $('shiftUnfilled');
-  if (!unfilled.length) { box.innerHTML = ''; return; }
-  function toMin(t){ const q = String(t).split(':'); return Number(q[0]) * 60 + Number(q[1] || 0); }
-  const emps = state.shiftSetup.employees;
-  const lines = unfilled.map(function(u){
-    const cands = [];
-    emps.forEach(function(e){
-      if (state.shiftRows[u.date + '|' + e.id]) return;
-      const s = (state.shiftSubs[e.id] || {})[u.date];
-      if (!s) { cands.push(e.surname + '（未定）'); return; }
-      if (s.state === 'ok') {
-        const short = Math.max(toMin(u.frame.start) - toMin(s.start), toMin(s.end) - toMin(u.frame.end));
-        if (short > 0) cands.push(e.surname + '（窓が' + short + '分不足）');
-      }
-    });
-    return '<div class="emp-sub">⚠ ' + esc(u.date.slice(5).replace('-', '/')) + '（' + esc(wdChar_(u.date)) + '）' + esc(u.frame.name) + ' ' + esc(u.frame.start) + '-' + esc(u.frame.end) + ' が ' + u.missing + '名不足' +
-      (cands.length ? ' ― 代打候補：' + esc(cands.join('・')) : '') + '</div>';
-  });
-  box.innerHTML = '<div class="card"><div class="emp-name">埋まっていない枠</div>' + lines.join('') + '</div>';
+  box.innerHTML = html;
 }
 async function buildProposal(){
   if (state.shiftDirty && state.shiftArm !== 'build') {
@@ -1161,7 +1156,7 @@ async function buildProposal(){
     state.shiftSubsUpdatedAt = data.subsUpdatedAt || state.shiftSubsUpdatedAt;
     state.shiftDirty = true;
     closeShiftEdit();
-    renderShiftTable();
+    renderShiftDays();
     showMsg('案を作りました。確認して「保存する」を押してください。', true);
   } catch (e) { showMsg('案の作成に失敗しました: ' + e.message); }
   finally { $('btnBuildProposal').disabled = false; }
@@ -1194,56 +1189,89 @@ async function confirmShift(){
   catch (e) { showMsg('確定に失敗しました: ' + e.message); $('btnConfirmShift').textContent = '確定する'; }
   finally { $('btnConfirmShift').disabled = false; }
 }
-function openShiftEdit(date, empId){
+function openSlotEdit(date, frameId){
+  const row = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; }).filter(function(r){ return r.date === date && r.frameId === frameId; })[0];
+  openShiftEditor_(date, frameId, row ? row.empId : '', row || null);
+}
+function openRowEdit(date, empId){ openShiftEditor_(date, '', empId, state.shiftRows[date + '|' + empId] || null); }
+function openAddEdit(date){ openShiftEditor_(date, '', '', null); }
+function openShiftEditor_(date, frameId, empId, row){
+  state.shiftEdit = { date: date, empId: empId || '' };
   const setup = state.shiftSetup;
-  const emp = setup.employees.filter(function(e){ return e.id === empId; })[0];
-  if (!emp) return;
-  state.shiftEdit = { date: date, empId: empId };
-  const row = state.shiftRows[date + '|' + empId];
-  $('shiftEditTitle').textContent = date.slice(5).replace('-', '/') + '（' + wdChar_(date) + '） ' + emp.name;
-  const s = (state.shiftSubs[empId] || {})[date];
-  $('shiftEditInfo').textContent = !s ? '提出：なし（未定）' : s.state === 'off' ? '提出：休み' : '提出：' + s.start + '〜' + s.end + ' で出勤可';
+  $('shiftEditTitle').textContent = date.slice(5).replace('-', '/') + '（' + wdChar_(date) + '）のシフト';
+  $('shiftEditInfo').textContent = '';
   const frames = setup.frames.filter(function(f){ return f.weekday === wdChar_(date); });
   $('shiftEditFrame').innerHTML = frames.map(function(f){
     return '<option value="' + esc(f.id) + '">' + esc(f.name) + '（' + esc(f.start) + '-' + esc(f.end) + '）</option>';
   }).join('') + '<option value="">枠なし（追加）</option>';
-  if (row) {
-    $('shiftEditFrame').value = row.frameId || '';
-    $('shiftEditStart').value = row.start;
-    $('shiftEditEnd').value = row.end;
-    $('shiftEditLock').checked = !!row.lock;
-  } else {
-    const f = frames[0];
-    $('shiftEditFrame').value = f ? f.id : '';
-    $('shiftEditStart').value = f ? f.start : '11:00';
-    $('shiftEditEnd').value = f ? f.end : '17:00';
-    $('shiftEditLock').checked = false;
-  }
+  $('shiftEditFrame').value = frameId || '';
+  const f = frames.filter(function(x){ return x.id === frameId; })[0];
+  $('shiftEditStart').value = row ? row.start : (f ? f.start : '11:00');
+  $('shiftEditEnd').value = row ? row.end : (f ? f.end : '17:00');
+  $('shiftEditLock').checked = row ? !!row.lock : false;
+  renderShiftEditPeople();
   $('shiftEditCard').classList.remove('hidden');
   $('shiftEditCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function renderShiftEditPeople(){
+  const ctx = state.shiftEdit;
+  if (!ctx) return;
+  const setup = state.shiftSetup;
+  const f = setup.frames.filter(function(x){ return x.id === $('shiftEditFrame').value; })[0];
+  function toMin(t){ const q = String(t).split(':'); return Number(q[0]) * 60 + Number(q[1] || 0); }
+  $('shiftEditPeople').innerHTML = setup.employees.map(function(e){
+    const s = (state.shiftSubs[e.id] || {})[ctx.date];
+    let st;
+    if (!s) st = '未定';
+    else if (s.state === 'off') st = '休み';
+    else {
+      st = '出勤可 ' + s.start + '-' + s.end;
+      if (f) {
+        const short = Math.max(toMin(f.start) - toMin(s.start), toMin(s.end) - toMin(f.end));
+        if (short > 0) st += '（枠には' + short + '分不足）';
+      }
+    }
+    return '<div class="person-row' + (ctx.empId === e.id ? ' sel' : '') + '" onclick="pickShiftPerson(\'' + e.id + '\')"><span>' + esc(e.name) + '</span><span class="emp-sub">' + esc(st) + '</span></div>';
+  }).join('');
+}
+function pickShiftPerson(empId){
+  if (!state.shiftEdit) return;
+  state.shiftEdit.empId = empId;
+  renderShiftEditPeople();
 }
 function onShiftEditFrameChange(){
   const f = state.shiftSetup.frames.filter(function(x){ return x.id === $('shiftEditFrame').value; })[0];
   if (f) { $('shiftEditStart').value = f.start; $('shiftEditEnd').value = f.end; }
+  renderShiftEditPeople();
 }
 function applyShiftEdit(){
   const ctx = state.shiftEdit;
   if (!ctx) return;
+  if (!ctx.empId) { showMsg('入れる人を選んでください'); return; }
   const s = $('shiftEditStart').value, e = $('shiftEditEnd').value;
   if (!s || !e || e <= s) { showMsg('開始と終了の時刻を確認してください'); return; }
-  state.shiftRows[ctx.date + '|' + ctx.empId] = { date: ctx.date, frameId: $('shiftEditFrame').value, empId: ctx.empId,
+  const frameId = $('shiftEditFrame').value;
+  if (frameId) {
+    Object.keys(state.shiftRows).forEach(function(k){
+      const r = state.shiftRows[k];
+      if (r.date === ctx.date && r.frameId === frameId && r.empId !== ctx.empId) delete state.shiftRows[k];
+    });
+  }
+  state.shiftRows[ctx.date + '|' + ctx.empId] = { date: ctx.date, frameId: frameId, empId: ctx.empId,
     start: s, end: e, origin: 'manual', lock: $('shiftEditLock').checked };
   state.shiftDirty = true;
   closeShiftEdit();
-  renderShiftTable();
+  renderShiftDays();
 }
 function clearShiftEdit(){
   const ctx = state.shiftEdit;
   if (!ctx) return;
-  delete state.shiftRows[ctx.date + '|' + ctx.empId];
-  state.shiftDirty = true;
+  if (ctx.empId) {
+    delete state.shiftRows[ctx.date + '|' + ctx.empId];
+    state.shiftDirty = true;
+  }
   closeShiftEdit();
-  renderShiftTable();
+  renderShiftDays();
 }
 function closeShiftEdit(){
   state.shiftEdit = null;
