@@ -111,6 +111,16 @@
   .loading .spinner{display:block; margin:0 auto 12px;}
   @keyframes spin{to{transform:rotate(360deg);}}
   .tc-nav button:disabled{opacity:.4;}
+
+  .shift-table{border-collapse:collapse; font-size:12px; min-width:640px;}
+  .shift-table th,.shift-table td{padding:5px 4px; border:1px solid var(--line); text-align:center; white-space:nowrap;}
+  .shift-table th{color:var(--muted); font-size:11px; background:var(--card);}
+  .shift-table td.cell{cursor:pointer; min-width:64px;}
+  .shift-table td.cell:active{background:#eee;}
+  .shift-table tr.closed td{background:#f0f0f0; color:var(--muted);}
+  .shift-table td.sun{color:#c0392b;} .shift-table td.sat{color:#2471a3;}
+  .shift-table .warn{color:#c0392b; font-weight:bold;}
+  .shift-table .lock{font-size:10px;}
 </style>
 </head>
 <body>
@@ -140,22 +150,43 @@
       <div class="menu-btn green" id="menuEmp" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（ロール・管理店舗）</span></div>
       <div class="menu-btn slate" id="menuPeriod" onclick="showView('period')"><span class="t">期間</span><span class="d">シフト募集の期間（期間マスター）</span></div>
       <div class="menu-btn olive" id="menuStore" onclick="showView('store')"><span class="t">店舗管理</span><span class="d">顧客・店舗ごとの設定、店舗の追加</span></div>
-      <div class="menu-btn purple" id="menuShift" onclick="showView('shift')"><span class="t">シフトを作る</span><span class="d">店舗を選んで、AIの案を直して確定（準備中）</span></div>
+      <div class="menu-btn purple" id="menuShift" onclick="showView('shift')"><span class="t">シフトを作る</span><span class="d">提出から案を作って、直して確定する</span></div>
       <div class="menu-btn charcoal hidden" id="menuPerms" onclick="showView('perms')"><span class="t">権限設定</span><span class="d">機能ごとに、店長以上に開けるか設定（オーナーのみ）</span></div>
     </section>
 
-    <!-- シフトを作る（準備中） -->
+    <!-- シフトを作る -->
     <section id="secShift" class="hidden">
       <div class="store-filter"><label>店舗</label><select class="store-sel" onchange="onFilterStoreChange(this.value)"></select></div>
-      <p class="note" style="text-align:left; margin:0 0 10px;">まず、シフトを作る店舗を選んでください。</p>
-      <div id="shiftStores"></div>
-      <div class="card hidden" id="shiftPlanCard" style="text-align:center; padding:28px 18px;">
-        <div style="font-size:34px;">🗓️</div>
-        <div class="emp-name" id="shiftPlanTitle" style="margin-top:6px;"></div>
-        <p style="font-size:13px; color:var(--muted); line-height:1.8; margin-top:8px;">
-          ここにAIが出したシフト案が出て、直したり確定したりできるようになります。<br>
-          店長の希望をAIに伝える「相談」も、この画面から行います。（Phase 2で実装予定）
-        </p>
+      <div class="card">
+        <label class="flabel">期間</label>
+        <select id="shiftPeriodSel" onchange="onShiftPeriodChange()"></select>
+        <div id="shiftStatus" class="emp-sub" style="margin-top:8px; line-height:1.7;"></div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button class="btn" id="btnBuildProposal" onclick="buildProposal()">案を作る</button>
+          <button class="btn" id="btnSaveShift" onclick="saveShift()">保存する</button>
+          <button class="btn btn-primary" id="btnConfirmShift" onclick="confirmShift()">確定する</button>
+        </div>
+        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックしたセルは残ります）。セルをタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
+      </div>
+      <div id="shiftUnfilled"></div>
+      <div class="card" style="overflow-x:auto; padding:10px;">
+        <table id="shiftTable" class="shift-table"></table>
+      </div>
+      <div class="card hidden" id="shiftEditCard">
+        <div class="emp-name" id="shiftEditTitle"></div>
+        <div id="shiftEditInfo" class="emp-sub" style="line-height:1.7;"></div>
+        <label class="flabel">枠</label>
+        <select id="shiftEditFrame" onchange="onShiftEditFrameChange()"></select>
+        <div class="two">
+          <div><label class="flabel">開始</label><input type="time" id="shiftEditStart"></div>
+          <div><label class="flabel">終了</label><input type="time" id="shiftEditEnd"></div>
+        </div>
+        <label class="emp-check" style="margin-top:10px;"><input type="checkbox" id="shiftEditLock"> ロックする（案を作り直しても残す）</label>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="applyShiftEdit()">この内容で入れる</button>
+          <button class="btn" onclick="clearShiftEdit()">消す</button>
+          <button class="btn" onclick="closeShiftEdit()">閉じる</button>
+        </div>
       </div>
     </section>
 
@@ -525,6 +556,7 @@ const state = { idToken:'', name:'', admin:null, employees:[], periods:[], setti
                 reports:[], reportsLoading:false,
                 stores:[], customerName:'', customerId:'', homeStoreId:'S001', myScope:'',
                 currentStore:'', storeSettings:{}, filterStore:'', editPeriodStore:'',
+                shiftSetup:null, shiftPeriodId:'', shiftRows:{}, shiftDirty:false, shiftStatus:'', shiftSubs:{}, shiftSubsUpdatedAt:'', shiftEdit:null, shiftArm:'',
                 perms:{}, permFeatures:[] };
 
 function $(id){ return document.getElementById(id); }
@@ -615,6 +647,7 @@ async function onFilterStoreChange(v){
   await reloadData();
   if (state.view === 'timecard') loadTimecard();
   if (state.view === 'reports') loadReports();
+  if (state.view === 'shift') loadShiftSetup();
 }
 async function reloadData(){
   try {
@@ -663,7 +696,7 @@ function showView(view, fromPop){
   $('secPerms').classList.toggle('hidden', view !== 'perms');
   if (view === 'timecard' && !state.tcLoaded) loadTimecard();
   if (view === 'reports') loadReports();
-  if (view === 'shift') renderShiftStores();
+  if (view === 'shift') loadShiftSetup();
   if (view === 'perms') loadPerms();
   window.scrollTo(0, 0);
 }
@@ -971,24 +1004,251 @@ function renderStoreHome(){
   renderStoreGroups();
   $('addStoreCard').classList.toggle('hidden', state.myScope !== 'all');
 }
-/***** シフトを作る: 店舗選択（準備中） *****/
-function renderShiftStores(){
-  const box = $('shiftStores');
-  if (!state.stores.length) { box.innerHTML = '<div class="card">店舗が登録されていません。</div>'; return; }
-  box.innerHTML = state.stores.map(function(s, i){
-    return '<div class="card row-item" onclick="pickShiftStore(' + i + ')">' +
-      '<div class="grow"><div class="emp-name">' + esc(s.name || s.storeId) + '</div>' +
-      '<div class="emp-sub">店舗ID: ' + esc(s.storeId) + (s.storeId === state.homeStoreId ? '（この管理画面の店）' : '') + '</div></div>' +
-      '<div class="chev">›</div></div>';
-  }).join('');
+/***** シフトを作る（Phase 2 Stage 1） *****/
+function shiftStoreId(){ return state.filterStore || state.homeStoreId; }
+function wdChar_(ds){ return '日月火水木金土'[new Date(ds + 'T00:00:00').getDay()]; }
+function shiftPeriod_(){
+  if (!state.shiftSetup) return null;
+  return state.shiftSetup.periods.filter(function(p){ return p.periodId === state.shiftPeriodId; })[0] || null;
 }
-function pickShiftStore(index){
-  const s = state.stores[index];
-  if (!s) return;
-  state.shiftStore = s.storeId;
-  $('shiftPlanTitle').textContent = (s.name || s.storeId) + ' のシフト作成（準備中）';
-  $('shiftPlanCard').classList.remove('hidden');
-  window.scrollTo(0, document.body.scrollHeight);
+function shiftClosedDays_(){
+  const closed = {};
+  if (!state.shiftSetup) return closed;
+  const wd = state.shiftSetup.closedWeekdays || '';
+  const hol = {};
+  String(state.shiftSetup.specialHolidays || '').split(',').forEach(function(s){ if (s.trim()) hol[s.trim()] = true; });
+  const p = shiftPeriod_();
+  if (!p) return closed;
+  const cur = new Date(p.start + 'T00:00:00');
+  const last = new Date(p.end + 'T00:00:00');
+  while (cur <= last) {
+    const ds = cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2);
+    if (wd.indexOf(wdChar_(ds)) >= 0 || hol[ds]) closed[ds] = true;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return closed;
+}
+async function loadShiftSetup(){
+  try {
+    const data = await callApi('getShiftSetup', { payload: JSON.stringify({ storeId: shiftStoreId() }) });
+    state.shiftSetup = data;
+    const sel = $('shiftPeriodSel');
+    sel.innerHTML = data.periods.map(function(p){
+      return '<option value="' + esc(p.periodId) + '">' + esc(p.label) + '（' + esc(p.start) + '〜' + esc(p.end) + '）' + (p.draftStatus ? '［' + esc(p.draftStatus) + '］' : '') + '</option>';
+    }).join('');
+    if (data.periods.length) {
+      if (!data.periods.some(function(p){ return p.periodId === state.shiftPeriodId; })) {
+        state.shiftPeriodId = data.periods[data.periods.length - 1].periodId;
+      }
+      sel.value = state.shiftPeriodId;
+    }
+    await loadShiftData();
+  } catch (e) { showMsg('シフト作成の読み込みに失敗しました: ' + e.message); }
+}
+function onShiftPeriodChange(){
+  state.shiftPeriodId = $('shiftPeriodSel').value;
+  state.shiftArm = '';
+  loadShiftData();
+}
+async function loadShiftData(){
+  if (!state.shiftPeriodId || !state.shiftSetup) return;
+  closeShiftEdit();
+  try {
+    const data = await callApi('getShiftData', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId }) });
+    state.shiftSubs = data.submissions || {};
+    state.shiftSubsUpdatedAt = data.subsUpdatedAt || '';
+    state.shiftRows = {};
+    (data.draft ? data.draft.rows : []).forEach(function(r){ state.shiftRows[r.date + '|' + r.empId] = r; });
+    state.shiftStatus = data.draft ? data.draft.status : '';
+    state.shiftDirty = false;
+    state.shiftArm = '';
+    renderShiftStatus(data);
+    renderShiftTable();
+  } catch (e) { showMsg('シフトデータの読み込みに失敗しました: ' + e.message); }
+}
+function renderShiftStatus(data){
+  const parts = [];
+  parts.push('提出：' + data.submittedCount + '／' + data.totalCount + '名' + (data.notSubmitted && data.notSubmitted.length ? '（未提出：' + data.notSubmitted.join('・') + '）' : ''));
+  parts.push('状態：' + (state.shiftStatus || '未作成'));
+  if (data.stale) parts.push('<span class="warn" style="color:#c0392b;">提出データが保存後に変わっています</span>');
+  $('shiftStatus').innerHTML = parts.join('<br>');
+  $('btnConfirmShift').textContent = '確定する';
+}
+function shiftAvailCount_(empId, closed){
+  let n = 0;
+  const days = state.shiftSubs[empId] || {};
+  Object.keys(days).forEach(function(ds){ if (!closed[ds] && days[ds].state === 'ok') n++; });
+  return n;
+}
+function renderShiftTable(){
+  const p = shiftPeriod_();
+  const table = $('shiftTable');
+  if (!p || !state.shiftSetup) { table.innerHTML = ''; $('shiftUnfilled').innerHTML = ''; return; }
+  const emps = state.shiftSetup.employees;
+  const closed = shiftClosedDays_();
+  const assignedCount = {};
+  Object.keys(state.shiftRows).forEach(function(k){ const r = state.shiftRows[k]; assignedCount[r.empId] = (assignedCount[r.empId] || 0) + 1; });
+  let html = '<tr><th>日</th><th>曜</th>' + emps.map(function(e){
+    return '<th>' + esc(e.surname) + '<br>' + (assignedCount[e.id] || 0) + '/' + shiftAvailCount_(e.id, closed) + '日</th>';
+  }).join('') + '</tr>';
+  const unfilled = [];
+  const cur = new Date(p.start + 'T00:00:00');
+  const last = new Date(p.end + 'T00:00:00');
+  while (cur <= last) {
+    const ds = cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2);
+    const wd = wdChar_(ds);
+    const isClosed = !!closed[ds];
+    // 未充足チェック
+    let miss = [];
+    if (!isClosed) {
+      state.shiftSetup.frames.filter(function(f){ return f.weekday === wd; }).forEach(function(f){
+        const filled = Object.keys(state.shiftRows).filter(function(k){ const r = state.shiftRows[k]; return r.date === ds && r.frameId === f.id; }).length;
+        if (filled < f.count) miss.push({ frame: f, missing: f.count - filled });
+      });
+    }
+    miss.forEach(function(m){ unfilled.push({ date: ds, frame: m.frame, missing: m.missing }); });
+    html += '<tr' + (isClosed ? ' class="closed"' : '') + '><td>' + ds.slice(5).replace('-', '/') + (miss.length ? ' <span class="warn">⚠</span>' : '') + '</td>' +
+      '<td class="' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + wd + '</td>' +
+      emps.map(function(e){
+        const r = state.shiftRows[ds + '|' + e.id];
+        const txt = r ? (r.start.replace(/:/g, '') + '-' + r.end.replace(/:/g, '') + (r.lock ? ' <span class="lock">🔒</span>' : '')) : '';
+        return '<td class="cell" onclick="openShiftEdit(\'' + ds + '\',\'' + e.id + '\')">' + txt + '</td>';
+      }).join('') + '</tr>';
+    cur.setDate(cur.getDate() + 1);
+  }
+  table.innerHTML = html;
+  renderShiftUnfilled(unfilled, closed);
+}
+function renderShiftUnfilled(unfilled, closed){
+  const box = $('shiftUnfilled');
+  if (!unfilled.length) { box.innerHTML = ''; return; }
+  function toMin(t){ const q = String(t).split(':'); return Number(q[0]) * 60 + Number(q[1] || 0); }
+  const emps = state.shiftSetup.employees;
+  const lines = unfilled.map(function(u){
+    const cands = [];
+    emps.forEach(function(e){
+      if (state.shiftRows[u.date + '|' + e.id]) return;
+      const s = (state.shiftSubs[e.id] || {})[u.date];
+      if (!s) { cands.push(e.surname + '（未定）'); return; }
+      if (s.state === 'ok') {
+        const short = Math.max(toMin(u.frame.start) - toMin(s.start), toMin(s.end) - toMin(u.frame.end));
+        if (short > 0) cands.push(e.surname + '（窓が' + short + '分不足）');
+      }
+    });
+    return '<div class="emp-sub">⚠ ' + esc(u.date.slice(5).replace('-', '/')) + '（' + esc(wdChar_(u.date)) + '）' + esc(u.frame.name) + ' ' + esc(u.frame.start) + '-' + esc(u.frame.end) + ' が ' + u.missing + '名不足' +
+      (cands.length ? ' ― 代打候補：' + esc(cands.join('・')) : '') + '</div>';
+  });
+  box.innerHTML = '<div class="card"><div class="emp-name">埋まっていない枠</div>' + lines.join('') + '</div>';
+}
+async function buildProposal(){
+  if (state.shiftDirty && state.shiftArm !== 'build') {
+    state.shiftArm = 'build';
+    $('btnBuildProposal').textContent = '未保存の手直しが消えます。もう一度押すと実行';
+    return;
+  }
+  state.shiftArm = '';
+  $('btnBuildProposal').textContent = '案を作る';
+  $('btnBuildProposal').disabled = true;
+  try {
+    const data = await callApi('buildProposal', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId }) });
+    const before = state.shiftRows;
+    state.shiftRows = {};
+    (data.assignments || []).forEach(function(a){
+      const old = before[a.date + '|' + a.empId];
+      state.shiftRows[a.date + '|' + a.empId] = { date: a.date, frameId: a.frameId, empId: a.empId, start: a.start, end: a.end,
+        origin: a.origin === 'fixed' ? (old ? old.origin : 'manual') : a.origin, lock: a.origin === 'fixed' ? true : (old ? !!old.lock : false) };
+    });
+    state.shiftSubsUpdatedAt = data.subsUpdatedAt || state.shiftSubsUpdatedAt;
+    state.shiftDirty = true;
+    closeShiftEdit();
+    renderShiftTable();
+    showMsg('案を作りました。確認して「保存する」を押してください。', true);
+  } catch (e) { showMsg('案の作成に失敗しました: ' + e.message); }
+  finally { $('btnBuildProposal').disabled = false; }
+}
+async function saveShiftData_(statusWanted){
+  const rows = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; });
+  const data = await callApi('saveShiftData', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId, status: statusWanted, rows: rows, subsUpdatedAt: state.shiftSubsUpdatedAt }) });
+  state.shiftStatus = data.status;
+  state.shiftDirty = false;
+  state.shiftArm = '';
+  $('btnConfirmShift').textContent = '確定する';
+  showMsg('保存しました（' + data.status + '・' + data.count + '件）', true);
+  const st = $('shiftStatus');
+  if (st) st.innerHTML = st.innerHTML.replace(/状態：[^<]*/, '状態：' + data.status);
+}
+async function saveShift(){
+  $('btnSaveShift').disabled = true;
+  try { await saveShiftData_('下書き'); }
+  catch (e) { showMsg('保存に失敗しました: ' + e.message); }
+  finally { $('btnSaveShift').disabled = false; }
+}
+async function confirmShift(){
+  if (state.shiftArm !== 'confirm') {
+    state.shiftArm = 'confirm';
+    $('btnConfirmShift').textContent = '本当に確定しますか？（もう一度タップ）';
+    return;
+  }
+  $('btnConfirmShift').disabled = true;
+  try { await saveShiftData_('確定'); }
+  catch (e) { showMsg('確定に失敗しました: ' + e.message); $('btnConfirmShift').textContent = '確定する'; }
+  finally { $('btnConfirmShift').disabled = false; }
+}
+function openShiftEdit(date, empId){
+  const setup = state.shiftSetup;
+  const emp = setup.employees.filter(function(e){ return e.id === empId; })[0];
+  if (!emp) return;
+  state.shiftEdit = { date: date, empId: empId };
+  const row = state.shiftRows[date + '|' + empId];
+  $('shiftEditTitle').textContent = date.slice(5).replace('-', '/') + '（' + wdChar_(date) + '） ' + emp.name;
+  const s = (state.shiftSubs[empId] || {})[date];
+  $('shiftEditInfo').textContent = !s ? '提出：なし（未定）' : s.state === 'off' ? '提出：休み' : '提出：' + s.start + '〜' + s.end + ' で出勤可';
+  const frames = setup.frames.filter(function(f){ return f.weekday === wdChar_(date); });
+  $('shiftEditFrame').innerHTML = frames.map(function(f){
+    return '<option value="' + esc(f.id) + '">' + esc(f.name) + '（' + esc(f.start) + '-' + esc(f.end) + '）</option>';
+  }).join('') + '<option value="">枠なし（追加）</option>';
+  if (row) {
+    $('shiftEditFrame').value = row.frameId || '';
+    $('shiftEditStart').value = row.start;
+    $('shiftEditEnd').value = row.end;
+    $('shiftEditLock').checked = !!row.lock;
+  } else {
+    const f = frames[0];
+    $('shiftEditFrame').value = f ? f.id : '';
+    $('shiftEditStart').value = f ? f.start : '11:00';
+    $('shiftEditEnd').value = f ? f.end : '17:00';
+    $('shiftEditLock').checked = false;
+  }
+  $('shiftEditCard').classList.remove('hidden');
+  $('shiftEditCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function onShiftEditFrameChange(){
+  const f = state.shiftSetup.frames.filter(function(x){ return x.id === $('shiftEditFrame').value; })[0];
+  if (f) { $('shiftEditStart').value = f.start; $('shiftEditEnd').value = f.end; }
+}
+function applyShiftEdit(){
+  const ctx = state.shiftEdit;
+  if (!ctx) return;
+  const s = $('shiftEditStart').value, e = $('shiftEditEnd').value;
+  if (!s || !e || e <= s) { showMsg('開始と終了の時刻を確認してください'); return; }
+  state.shiftRows[ctx.date + '|' + ctx.empId] = { date: ctx.date, frameId: $('shiftEditFrame').value, empId: ctx.empId,
+    start: s, end: e, origin: 'manual', lock: $('shiftEditLock').checked };
+  state.shiftDirty = true;
+  closeShiftEdit();
+  renderShiftTable();
+}
+function clearShiftEdit(){
+  const ctx = state.shiftEdit;
+  if (!ctx) return;
+  delete state.shiftRows[ctx.date + '|' + ctx.empId];
+  state.shiftDirty = true;
+  closeShiftEdit();
+  renderShiftTable();
+}
+function closeShiftEdit(){
+  state.shiftEdit = null;
+  const card = $('shiftEditCard');
+  if (card) card.classList.add('hidden');
 }
 
 function renderStoreGroups(){
