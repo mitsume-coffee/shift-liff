@@ -6,32 +6,33 @@
 <title>衛生チェック | Mitsume Coffee</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
+  :root { --brand: #0A5A0B; --brand-sub: #836312; --brand-accent: #FFED00; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; background: #faf7f1; color: #333; padding-bottom: 110px; }
   .brand { background: #fff; padding: 8px 16px 6px; }
   .brand img { height: 42px; display: block; margin: 0 auto; }
-  header { background: #0A5A0B; color: #fff; padding: 14px 16px; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px; }
   header h1 { margin: 0; font-size: 19px; }
   header .sub { font-size: 12px; opacity: .9; margin-top: 4px; }
   main { padding: 14px 16px; max-width: 640px; margin: 0 auto; }
-  .store-sel { width: 100%; border: 1.5px solid #0A5A0B; border-radius: 10px; padding: 10px 12px; font-size: 16px; background: #fff; color: #0A5A0B; font-weight: 700; margin-bottom: 12px; }
+  .store-sel { width: 100%; border: 1.5px solid var(--brand); border-radius: 10px; padding: 10px 12px; font-size: 16px; background: #fff; color: var(--brand); font-weight: 700; margin-bottom: 12px; }
   .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-  .tabs button { flex: 1; border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 999px; padding: 9px 0; font-size: 14px; font-weight: 700; }
-  .tabs button.on { background: #0A5A0B; color: #fff; }
-  .date-line { font-size: 15px; font-weight: 700; color: #836312; margin-bottom: 10px; }
+  .tabs button { flex: 1; border: 1.5px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; padding: 9px 0; font-size: 14px; font-weight: 700; }
+  .tabs button.on { background: var(--brand); color: #fff; }
+  .date-line { font-size: 15px; font-weight: 700; color: var(--brand-sub); margin-bottom: 10px; }
   .date-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .date-nav button { border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 8px; padding: 6px 12px; font-size: 15px; font-weight: 700; }
+  .date-nav button { border: 1.5px solid var(--brand); background: #fff; color: var(--brand); border-radius: 8px; padding: 6px 12px; font-size: 15px; font-weight: 700; }
   .date-nav button:disabled { opacity: .4; }
   .date-nav input[type="date"] { flex: 1; font-size: 16px; padding: 7px 8px; border: 1.5px solid #ccc; border-radius: 8px; background: #fff; color: #333; box-sizing: border-box; min-width: 0; }
-  .date-nav .today-btn { border-color: #836312; color: #836312; }
-  .sec-title { font-size: 14px; font-weight: 700; color: #0A5A0B; margin: 16px 0 8px; }
+  .date-nav .today-btn { border-color: var(--brand-sub); color: var(--brand-sub); }
+  .sec-title { font-size: 14px; font-weight: 700; color: var(--brand); margin: 16px 0 8px; }
   .card { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
   .card .item-name { font-size: 15px; font-weight: 700; line-height: 1.45; }
   .card .how { font-size: 12px; color: #8a7461; line-height: 1.55; margin-top: 4px; }
   .card .by { font-size: 11px; color: #a08b76; margin-top: 6px; }
   .ox { display: flex; gap: 8px; margin-top: 10px; }
   .ox button { flex: 1; border: 1.5px solid #d8c6ae; background: #fff; border-radius: 10px; padding: 10px 0; font-size: 18px; font-weight: 800; color: #8a7461; }
-  .ox button.ok.on { background: #0A5A0B; border-color: #0A5A0B; color: #fff; }
+  .ox button.ok.on { background: var(--brand); border-color: var(--brand); color: #fff; }
   .ox button.ng.on { background: #b3261e; border-color: #b3261e; color: #fff; }
   .temp-row { display: none; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
   .temp-row.show { display: flex; }
@@ -44,37 +45,37 @@
   .plan-item { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
   .plan-item .t { font-size: 15px; font-weight: 700; line-height: 1.45; }
   .plan-item dl { margin: 8px 0 0; font-size: 13px; line-height: 1.6; }
-  .plan-item dt { color: #836312; font-weight: 700; font-size: 12px; margin-top: 6px; }
+  .plan-item dt { color: var(--brand-sub); font-weight: 700; font-size: 12px; margin-top: 6px; }
   .plan-item dd { margin: 0; }
   .plan-item input[type="text"], .plan-item textarea { width: 100%; border: 1px solid #cbbfa5; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; margin-top: 2px; }
   .plan-item textarea { min-height: 48px; resize: vertical; }
-  .edit-btn, .sub-btn { border: 1.5px solid #0A5A0B; color: #0A5A0B; background: #fff; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 700; }
+  .edit-btn, .sub-btn { border: 1.5px solid var(--brand); color: var(--brand); background: #fff; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 700; }
   .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .month-nav button { border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 8px; padding: 6px 14px; font-size: 15px; font-weight: 700; }
-  .month-nav .ym { font-size: 16px; font-weight: 700; color: #836312; }
+  .month-nav button { border: 1.5px solid var(--brand); background: #fff; color: var(--brand); border-radius: 8px; padding: 6px 14px; font-size: 15px; font-weight: 700; }
+  .month-nav .ym { font-size: 16px; font-weight: 700; color: var(--brand-sub); }
   .legend { font-size: 11.5px; color: #8a7461; line-height: 1.7; margin-bottom: 8px; }
   table.matrix { width: 100%; border-collapse: collapse; background: #fff; font-size: 12px; }
   table.matrix th, table.matrix td { border: 1px solid #e7dccf; text-align: center; padding: 4px 1px; }
-  table.matrix th { background: #f3ecdf; color: #836312; font-weight: 700; }
+  table.matrix th { background: #f3ecdf; color: var(--brand-sub); font-weight: 700; }
   table.matrix td.day { font-weight: 700; color: #555; white-space: nowrap; }
   table.matrix tr.today td { background: #fff8d6; }
   table.matrix tr.none td { color: #c3b299; }
   table.matrix .bad { color: #b3261e; font-weight: 800; }
   table.matrix .note-dot { color: #b3261e; font-size: 9px; vertical-align: super; }
   .review-box { margin-top: 14px; background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 12px; }
-  .review-box .t { font-size: 13px; font-weight: 700; color: #836312; margin-bottom: 6px; }
+  .review-box .t { font-size: 13px; font-weight: 700; color: var(--brand-sub); margin-bottom: 6px; }
   .review-box .txt { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
   .review-box textarea { width: 100%; border: 1px solid #cbbfa5; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; min-height: 76px; resize: vertical; }
   .review-box .by { font-size: 11px; color: #a08b76; margin-top: 6px; }
   .err { color: #b3261e; font-size: 13px; min-height: 18px; margin-top: 4px; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #e7dccf; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
   footer .inner { max-width: 640px; margin: 0 auto; }
-  #saveBtn { width: 100%; background: #0A5A0B; color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; }
+  #saveBtn { width: 100%; background: var(--brand); color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; }
   #saveBtn:disabled { background: #9db89d; }
-  #status { text-align: center; font-size: 12px; color: #836312; margin-top: 6px; min-height: 16px; }
-  #loading { text-align: center; padding: 40px 0; color: #836312; }
+  #status { text-align: center; font-size: 12px; color: var(--brand-sub); margin-top: 6px; min-height: 16px; }
+  #loading { text-align: center; padding: 40px 0; color: var(--brand-sub); }
   .hidden { display: none; }
-  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #d8cfc0; border-top-color: #0A5A0B; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-left: 8px; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #d8cfc0; border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-left: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .month-nav button:disabled { opacity: .4; }
 </style>
@@ -207,6 +208,111 @@ var IdentityBaton = (function () {
   return { read: read, write: write, apply: apply, setStore: setStore };
 })();
 </script>
+<!-- ===== 共通：店舗キーと店舗設定（中央レジストリ解決） =====
+  仕様（2026-12-06 汎用化 Step 1）:
+  - 店舗キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001-S001' の順で決める。
+  - 中央レジストリ https://staff.giorno.co.jp/shops.json から {店名, テーマ, ロゴ, GAS URL群} を取得する。
+  - 取得できない場合は同梱の既定値（三ツ目珈琲）で動く（現行互換）。
+  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する（Chrome のテーマ選択と同じ考え方）。
+  - LIFF ID は全店共通（Giorno のチャネル）なので画面固定のまま。店の振り分けは ID トークンの送り先 GAS で行う。
+  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。店舗キー自体は合言葉ではない（推測されても悪さはできない）。
+-->
+<script>
+var ShopConfig = (function () {
+  var DEFAULT_KEY = 'M10001-S001';
+  var KEY_STORE = 'tenchoShopKeyV1';
+  var REGISTRY_URL = 'https://staff.giorno.co.jp/shops.json';
+  var THEMES = {
+    green:    { brand: '#0A5A0B', sub: '#836312', accent: '#FFED00' },
+    wine:     { brand: '#6D1226', sub: '#8A6D3B', accent: '#F5E6C8' },
+    navy:     { brand: '#1F3A5F', sub: '#5B7BA5', accent: '#FFD34D' },
+    charcoal: { brand: '#3A3A3A', sub: '#8A8A8A', accent: '#FFED00' }
+  };
+  var FALLBACK = {
+    'M10001-S001': {
+      name: '三ツ目珈琲', theme: 'green', logo: '',
+      api: {
+        shift: 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec',
+        timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
+        report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
+        admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
+        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+      }
+    }
+  };
+  function resolveKey() {
+    try {
+      var q = new URLSearchParams(location.search).get('shop');
+      if (q) { sessionStorage.setItem(KEY_STORE, q); return q; }
+      var s = sessionStorage.getItem(KEY_STORE);
+      if (s) return s;
+    } catch (e) { }
+    return DEFAULT_KEY;
+  }
+  var shopKey = resolveKey();
+  var current = null;
+  function applyTheme(name) {
+    var t = THEMES[name] || THEMES.green;
+    var root = document.documentElement.style;
+    root.setProperty('--brand', t.brand);
+    root.setProperty('--brand-sub', t.sub);
+    root.setProperty('--brand-accent', t.accent);
+  }
+  function applyBranding(cfg) {
+    applyTheme(cfg.theme || 'green');
+    if (!cfg.name || cfg.name === '三ツ目珈琲') return;
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var alt = imgs[i].getAttribute('alt') || '';
+      if (alt.indexOf('三ツ目珈琲') < 0) continue;
+      if (cfg.logo) {
+        imgs[i].src = cfg.logo;
+        imgs[i].setAttribute('alt', cfg.name);
+      } else {
+        var span = document.createElement('span');
+        span.textContent = cfg.name;
+        span.style.cssText = 'font-size:19px;font-weight:700;color:var(--brand);';
+        imgs[i].parentNode.replaceChild(span, imgs[i]);
+      }
+    }
+  }
+  function decorateLinks() {
+    if (shopKey === DEFAULT_KEY) return;
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var href = as[i].getAttribute('href') || '';
+      if (href.indexOf('https://liff.line.me/') === 0 || href.indexOf('/portal/') >= 0) {
+        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(shopKey));
+      }
+    }
+  }
+  function onReady(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  var ready = Promise.race([fetch(REGISTRY_URL, { cache: 'no-cache' }), new Promise(function (res) { setTimeout(function () { res(null); }, 3000); })])
+    .then(function (r) { return r.json(); })
+    .then(function (reg) {
+      var cfg = (reg && reg.shops && reg.shops[shopKey]) || FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    })
+    .catch(function () {
+      var cfg = FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    });
+  return {
+    key: shopKey,
+    ready: ready,
+    get: function () { return current; },
+    apiFor: function (name) { return current && current.api ? (current.api[name] || '') : ''; },
+    themes: THEMES
+  };
+})();
+</script>
 
 <script>
   var LIFF_ID = '2012734423-YOqNk4Gp';
@@ -248,7 +354,7 @@ var IdentityBaton = (function () {
     document.body.innerHTML =
       '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#f7f7f2;">' +
       '<div style="text-align:center;max-width:340px;">' +
-      '<div style="font-size:19px;font-weight:700;color:#0A5A0B;margin-bottom:14px;">アクセス権がありません</div>' +
+      '<div style="font-size:19px;font-weight:700;color:var(--brand);margin-bottom:14px;">アクセス権がありません</div>' +
       '<div style="font-size:15px;line-height:1.8;color:#333;">管理者に設定をしてもらってください。</div>' +
       '</div></div>';
   }
@@ -275,7 +381,7 @@ var IdentityBaton = (function () {
     html += '<div class="note-box' + (a.result === '×' ? ' show' : '') + '">' +
       '<div class="label">特記事項（内容）※ × のとき必須</div>' +
       '<textarea class="note-c" placeholder="何があったか">' + esc(a.noteContent) + '</textarea>' +
-      '<div class="label" style="color:#836312;">対応</div>' +
+      '<div class="label" style="color:var(--brand-sub);">対応</div>' +
       '<textarea class="note-r" placeholder="どう対応したか">' + esc(a.noteResponse) + '</textarea></div>';
     if (a.by) html += '<div class="by">記録：' + esc(a.by) + '</div>';
     card.innerHTML = html;
@@ -584,6 +690,7 @@ var IdentityBaton = (function () {
   async function init() {
     try {
       await liff.init({ liffId: LIFF_ID });
+      await ShopConfig.ready; var __u = ShopConfig.apiFor('hygiene'); if (__u) API_URL = __u;
       if (!liff.isLoggedIn()) { liff.login(); return; }
       var batonP = IdentityBaton.read();
       if (batonP) {
