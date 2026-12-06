@@ -173,6 +173,10 @@
         <label class="flabel">期間</label>
         <select id="shiftPeriodSel" onchange="onShiftPeriodChange()"></select>
         <div id="shiftStatus" class="emp-sub" style="margin-top:8px; line-height:1.7;"></div>
+        <div style="margin-top:10px;">
+          <button class="btn" id="btnSubsView" onclick="toggleSubsView()">提出状況を見る</button>
+        </div>
+        <div id="shiftSubsView" class="hidden" style="margin-top:10px; text-align:left;"></div>
         <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
           <button class="btn" id="btnBuildProposal" onclick="buildProposal()">案を作る</button>
           <button class="btn" id="btnSaveShift" onclick="saveShift()">保存する</button>
@@ -1062,6 +1066,48 @@ function onShiftPeriodChange(){
   state.shiftArm = '';
   loadShiftData();
 }
+function toggleSubsView(){
+  const box = $('shiftSubsView');
+  if (box.classList.contains('hidden')) {
+    renderSubsView();
+    box.classList.remove('hidden');
+    $('btnSubsView').textContent = '提出状況を閉じる';
+  } else {
+    box.classList.add('hidden');
+    $('btnSubsView').textContent = '提出状況を見る';
+  }
+}
+function renderSubsView(){
+  const box = $('shiftSubsView');
+  const p = shiftPeriod_();
+  if (!p || !state.shiftSetup) { box.innerHTML = ''; return; }
+  const closed = shiftClosedDays_();
+  const days = [];
+  const cur = new Date(p.start + 'T00:00:00');
+  const last = new Date(p.end + 'T00:00:00');
+  while (cur <= last) {
+    const ds = cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2);
+    if (!closed[ds]) days.push(ds);
+    cur.setDate(cur.getDate() + 1);
+  }
+  box.innerHTML = state.shiftSetup.employees.map(function(e){
+    const subs = state.shiftSubs[e.id] || {};
+    let ok = 0, off = 0, none = 0;
+    const rows = days.map(function(ds){
+      const s = subs[ds];
+      const label = ds.slice(5).replace('-', '/') + '（' + wdChar_(ds) + '）';
+      if (!s) { none++; return '<div class="slot-row"><span class="slot-frame">' + label + '</span><span>未定</span></div>'; }
+      if (s.state === 'off') { off++; return '<div class="slot-row"><span class="slot-frame">' + label + '</span><span>休み</span></div>'; }
+      ok++;
+      return '<div class="slot-row"><span class="slot-frame">' + label + '</span><span>' + esc(s.label || '出勤可') + ' ' + esc(s.start) + '-' + esc(s.end) + '</span></div>';
+    }).join('');
+    const summary = (ok + off + none === 0) ? '提出なし'
+      : '出勤可 ' + ok + '日 ・ 休み ' + off + '日 ・ 未定 ' + none + '日';
+    return '<details style="border:1px solid var(--line); border-radius:8px; margin-bottom:6px; padding:6px 10px;">' +
+      '<summary style="cursor:pointer; padding:6px 0; font-size:14px;"><b>' + esc(e.name) + '</b>　<span class="emp-sub">' + summary + '</span></summary>' +
+      rows + '</details>';
+  }).join('');
+}
 async function loadShiftData(){
   if (!state.shiftPeriodId || !state.shiftSetup) return;
   closeShiftEdit();
@@ -1076,6 +1122,7 @@ async function loadShiftData(){
     state.shiftArm = '';
     renderShiftStatus(data);
     renderShiftDays();
+    if (!$('shiftSubsView').classList.contains('hidden')) renderSubsView();
   } catch (e) { showMsg('シフトデータの読み込みに失敗しました: ' + e.message); }
 }
 function renderShiftStatus(data){
