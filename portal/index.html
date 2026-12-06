@@ -23,19 +23,20 @@
   })();
 </script>
 <style>
+  :root { --brand: #0A5A0B; --brand-sub: #836312; --brand-accent: #FFED00; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; background: #faf7f1; color: #333; }
   .brand { background: #fff; padding: 8px 16px 6px; }
   .brand img { height: 42px; display: block; margin: 0 auto; }
-  header { background: #0A5A0B; color: #fff; padding: 14px 16px; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px; }
   header h1 { margin: 0; font-size: 19px; }
   header .sub { font-size: 12px; opacity: .9; margin-top: 4px; }
   main { padding: 16px; max-width: 640px; margin: 0 auto; }
   a.menu-btn { display: block; text-decoration: none; border-radius: 14px; padding: 18px; margin-bottom: 12px; color: #fff; }
   a.menu-btn .t { display: block; font-size: 18px; font-weight: 700; }
   a.menu-btn .d { display: block; font-size: 13px; opacity: .92; margin-top: 4px; }
-  a.menu-btn.green { background: #0A5A0B; }
-  a.menu-btn.olive { background: #836312; }
+  a.menu-btn.green { background: var(--brand); }
+  a.menu-btn.olive { background: var(--brand-sub); }
   a.menu-btn.blue { background: #2b6cb0; }
   a.menu-btn.slate { background: #595959; }
   a.menu-btn.wine { background: #6b2237; }
@@ -52,7 +53,7 @@
   #splashBtns { margin-top: 34px; display: flex; flex-direction: column; gap: 12px; width: 240px; max-width: 72vw; opacity: 0; visibility: hidden; transition: opacity .45s ease; }
   #splashBtns.show { opacity: 1; visibility: visible; }
   #splashBtns button { font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; padding: 13px 10px; cursor: pointer; }
-  #splashGo { background: #0A5A0B; color: #fff; border: none; }
+  #splashGo { background: var(--brand); color: #fff; border: none; }
   #splashClose { background: #fff; color: #595959; border: 1.5px solid #c9c9c4; }
   @keyframes splashIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 </style>
@@ -157,6 +158,111 @@ var IdentityBaton = (function () {
   return { read: read, write: write, apply: apply, setStore: setStore };
 })();
 </script>
+<!-- ===== 共通：店舗キーと店舗設定（中央レジストリ解決） =====
+  仕様（2026-12-06 汎用化 Step 1）:
+  - 店舗キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001-S001' の順で決める。
+  - 中央レジストリ https://staff.giorno.co.jp/shops.json から {店名, テーマ, ロゴ, GAS URL群} を取得する。
+  - 取得できない場合は同梱の既定値（三ツ目珈琲）で動く（現行互換）。
+  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する（Chrome のテーマ選択と同じ考え方）。
+  - LIFF ID は全店共通（Giorno のチャネル）なので画面固定のまま。店の振り分けは ID トークンの送り先 GAS で行う。
+  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。店舗キー自体は合言葉ではない（推測されても悪さはできない）。
+-->
+<script>
+var ShopConfig = (function () {
+  var DEFAULT_KEY = 'M10001-S001';
+  var KEY_STORE = 'tenchoShopKeyV1';
+  var REGISTRY_URL = 'https://staff.giorno.co.jp/shops.json';
+  var THEMES = {
+    green:    { brand: '#0A5A0B', sub: '#836312', accent: '#FFED00' },
+    wine:     { brand: '#6D1226', sub: '#8A6D3B', accent: '#F5E6C8' },
+    navy:     { brand: '#1F3A5F', sub: '#5B7BA5', accent: '#FFD34D' },
+    charcoal: { brand: '#3A3A3A', sub: '#8A8A8A', accent: '#FFED00' }
+  };
+  var FALLBACK = {
+    'M10001-S001': {
+      name: '三ツ目珈琲', theme: 'green', logo: '',
+      api: {
+        shift: 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec',
+        timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
+        report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
+        admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
+        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+      }
+    }
+  };
+  function resolveKey() {
+    try {
+      var q = new URLSearchParams(location.search).get('shop');
+      if (q) { sessionStorage.setItem(KEY_STORE, q); return q; }
+      var s = sessionStorage.getItem(KEY_STORE);
+      if (s) return s;
+    } catch (e) { }
+    return DEFAULT_KEY;
+  }
+  var shopKey = resolveKey();
+  var current = null;
+  function applyTheme(name) {
+    var t = THEMES[name] || THEMES.green;
+    var root = document.documentElement.style;
+    root.setProperty('--brand', t.brand);
+    root.setProperty('--brand-sub', t.sub);
+    root.setProperty('--brand-accent', t.accent);
+  }
+  function applyBranding(cfg) {
+    applyTheme(cfg.theme || 'green');
+    if (!cfg.name || cfg.name === '三ツ目珈琲') return;
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var alt = imgs[i].getAttribute('alt') || '';
+      if (alt.indexOf('三ツ目珈琲') < 0) continue;
+      if (cfg.logo) {
+        imgs[i].src = cfg.logo;
+        imgs[i].setAttribute('alt', cfg.name);
+      } else {
+        var span = document.createElement('span');
+        span.textContent = cfg.name;
+        span.style.cssText = 'font-size:19px;font-weight:700;color:var(--brand);';
+        imgs[i].parentNode.replaceChild(span, imgs[i]);
+      }
+    }
+  }
+  function decorateLinks() {
+    if (shopKey === DEFAULT_KEY) return;
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var href = as[i].getAttribute('href') || '';
+      if (href.indexOf('https://liff.line.me/') === 0 || href.indexOf('/portal/') >= 0) {
+        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(shopKey));
+      }
+    }
+  }
+  function onReady(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  var ready = Promise.race([fetch(REGISTRY_URL, { cache: 'no-cache' }), new Promise(function (res) { setTimeout(function () { res(null); }, 3000); })])
+    .then(function (r) { return r.json(); })
+    .then(function (reg) {
+      var cfg = (reg && reg.shops && reg.shops[shopKey]) || FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    })
+    .catch(function () {
+      var cfg = FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    });
+  return {
+    key: shopKey,
+    ready: ready,
+    get: function () { return current; },
+    apiFor: function (name) { return current && current.api ? (current.api[name] || '') : ''; },
+    themes: THEMES
+  };
+})();
+</script>
 
 <script>
   // 開いた人の名前（LINEプロフィール）であいさつを表示する。
@@ -164,8 +270,8 @@ var IdentityBaton = (function () {
   // 判定は管理API（サーバ側）で行い、失敗・対象外ならグレイアウトのまま。
   // 表示だけは端末キャッシュ（localStorage）の前回判定で即時に行い、最新判定で上書きする。
   const PORTAL_LIFF_ID = '2012734423-1btygsyk';
-  const ADMIN_API_URL = 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec';
-  const REPORT_API_URL = 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec';
+  var ADMIN_API_URL = 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec';
+  var REPORT_API_URL = 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec';
 
   // 管理者判定の端末キャッシュ（localStorage、2026-12-01 本人決定）：
   // 前回の判定結果で管理ボタンを即時に描き、裏で取り直した最新の判定で上書きする。
@@ -315,6 +421,7 @@ var IdentityBaton = (function () {
     let loggedIn = false;
     try {
       await liff.init({ liffId: PORTAL_LIFF_ID });
+      await ShopConfig.ready; var __ua = ShopConfig.apiFor('admin'); if (__ua) ADMIN_API_URL = __ua; var __ur = ShopConfig.apiFor('report'); if (__ur) REPORT_API_URL = __ur;
       loggedIn = liff.isLoggedIn();
     } catch (e) { loggedIn = false; }
     if (!loggedIn) {
