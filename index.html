@@ -6,21 +6,22 @@
 <title>シフト希望提出</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
+  :root { --brand: #0A5A0B; --brand-sub: #836312; --brand-accent: #FFED00; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; background: #fbf9f1; color: #33302a; }
   header { position: sticky; top: 0; z-index: 10; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
   .brandbar { background: #fff; padding: 8px 16px 6px; }
   .brandbar .logo { height: 42px; display: block; margin: 0 auto; }
-  .titlebar { background: #0A5A0B; color: #fff; padding: 10px 16px 12px; }
+  .titlebar { background: var(--brand); color: #fff; padding: 10px 16px 12px; }
   header h1 { font-size: 19px; margin: 0 0 4px; }
   header .meta { font-size: 12.5px; line-height: 1.5; opacity: .97; }
-  header .meta b { color: #FFED00; }
+  header .meta b { color: var(--brand-accent); }
   .wrap { padding: 12px 12px 110px; max-width: 560px; margin: 0 auto; }
   .bulk { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
-  .bulk .t { font-size: 12px; color: #836312; margin-bottom: 8px; }
+  .bulk .t { font-size: 12px; color: var(--brand-sub); margin-bottom: 8px; }
   .bulk .row { display: flex; flex-wrap: wrap; gap: 6px; }
   button { font-family: inherit; cursor: pointer; }
-  .bbtn { border: 1px solid #cbbfa0; background: #fffdf4; color: #836312; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
+  .bbtn { border: 1px solid #cbbfa0; background: #fffdf4; color: var(--brand-sub); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
   .bbtn:active { background: #fdf6d8; }
   .day { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
   .day.sun { border-left: 5px solid #d9534f; }
@@ -30,13 +31,13 @@
   .day.sat { border-left: 5px solid #4a7ebb; }
   .day .head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   .day .date { font-size: 16px; font-weight: 700; }
-  .day .dow { font-size: 13px; color: #836312; }
+  .day .dow { font-size: 13px; color: var(--brand-sub); }
   .day.sun .dow { color: #d9534f; } .day.sat .dow { color: #4a7ebb; }
   .day .state { margin-left: auto; font-size: 12px; color: #a08b76; }
-  .day .state.set { color: #0A5A0B; font-weight: 700; }
+  .day .state.set { color: var(--brand); font-weight: 700; }
   .seg { display: flex; gap: 6px; }
-  .seg button { flex: 1; border: 1.5px solid #cfd8c8; background: #fff; color: #0A5A0B; border-radius: 9px; padding: 9px 0; font-size: 13.5px; font-weight: 700; }
-  .seg button.on { background: #0A5A0B; border-color: #0A5A0B; color: #fff; }
+  .seg button { flex: 1; border: 1.5px solid #cfd8c8; background: #fff; color: var(--brand); border-radius: 9px; padding: 9px 0; font-size: 13.5px; font-weight: 700; }
+  .seg button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
   .seg button.off.on { background: #8a8a8a; border-color: #8a8a8a; }
   .times { display: none; align-items: center; gap: 8px; margin-top: 9px; }
   .times.show { display: flex; }
@@ -44,22 +45,22 @@
   .times .tilde { color: #8a7461; }
   .times .hint { font-size: 11.5px; color: #a08b76; }
   .memo { background: #fff; border: 1px solid #e7dccf; border-radius: 12px; padding: 10px 12px; margin-top: 4px; }
-  .memo .t { font-size: 12px; color: #836312; margin-bottom: 6px; }
+  .memo .t { font-size: 12px; color: var(--brand-sub); margin-bottom: 6px; }
   .memo textarea { width: 100%; border: 1px solid #d8c6ae; border-radius: 8px; padding: 8px; font-size: 14px; font-family: inherit; min-height: 56px; resize: vertical; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(250,246,240,.97); border-top: 1px solid #e7dccf; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   footer .inner { max-width: 560px; margin: 0 auto; }
-  #saveBtn { width: 100%; background: #0A5A0B; color: #fff; border: none; border-radius: 12px; padding: 15px 0; font-size: 17px; font-weight: 800; }
+  #saveBtn { width: 100%; background: var(--brand); color: #fff; border: none; border-radius: 12px; padding: 15px 0; font-size: 17px; font-weight: 800; }
   #saveBtn:disabled { background: #b9b0a6; }
   #status { text-align: center; font-size: 12.5px; color: #8a7461; margin-top: 7px; min-height: 16px; }
   .notice { background: #fff3cd; border: 1px solid #e6cf8a; color: #6b5510; border-radius: 12px; padding: 12px; font-size: 14px; line-height: 1.6; margin-bottom: 12px; display: none; }
   .titlerow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .store-sel { font-size: 15px; padding: 7px 8px; border-radius: 9px; border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; font-weight: 700; max-width: 55%; }
+  .store-sel { font-size: 15px; padding: 7px 8px; border-radius: 9px; border: 1.5px solid var(--brand); background: #fff; color: var(--brand); font-weight: 700; max-width: 55%; }
   .guide { font-size: 12.5px; color: #6b6252; line-height: 1.7; margin: 0 2px 12px; }
   .periodbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .periodbar .plabel { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: #0A5A0B; }
-  .pnav { width: 44px; height: 38px; border: 1.5px solid #0A5A0B; background: #fff; color: #0A5A0B; border-radius: 9px; font-size: 15px; font-weight: 700; }
+  .periodbar .plabel { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: var(--brand); }
+  .pnav { width: 44px; height: 38px; border: 1.5px solid var(--brand); background: #fff; color: var(--brand); border-radius: 9px; font-size: 15px; font-weight: 700; }
   .pnav:disabled { border-color: #cfc8ba; color: #b9b0a6; background: #f4f1ea; }
-  #loading { text-align: center; padding: 40px 0; color: #836312; font-size: 14px; }
+  #loading { text-align: center; padding: 40px 0; color: var(--brand-sub); font-size: 14px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -179,6 +180,111 @@ var IdentityBaton = (function () {
   return { read: read, write: write, apply: apply, setStore: setStore };
 })();
 </script>
+<!-- ===== 共通：店舗キーと店舗設定（中央レジストリ解決） =====
+  仕様（2026-12-06 汎用化 Step 1）:
+  - 店舗キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001-S001' の順で決める。
+  - 中央レジストリ https://staff.giorno.co.jp/shops.json から {店名, テーマ, ロゴ, GAS URL群} を取得する。
+  - 取得できない場合は同梱の既定値（三ツ目珈琲）で動く（現行互換）。
+  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する（Chrome のテーマ選択と同じ考え方）。
+  - LIFF ID は全店共通（Giorno のチャネル）なので画面固定のまま。店の振り分けは ID トークンの送り先 GAS で行う。
+  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。店舗キー自体は合言葉ではない（推測されても悪さはできない）。
+-->
+<script>
+var ShopConfig = (function () {
+  var DEFAULT_KEY = 'M10001-S001';
+  var KEY_STORE = 'tenchoShopKeyV1';
+  var REGISTRY_URL = 'https://staff.giorno.co.jp/shops.json';
+  var THEMES = {
+    green:    { brand: '#0A5A0B', sub: '#836312', accent: '#FFED00' },
+    wine:     { brand: '#6D1226', sub: '#8A6D3B', accent: '#F5E6C8' },
+    navy:     { brand: '#1F3A5F', sub: '#5B7BA5', accent: '#FFD34D' },
+    charcoal: { brand: '#3A3A3A', sub: '#8A8A8A', accent: '#FFED00' }
+  };
+  var FALLBACK = {
+    'M10001-S001': {
+      name: '三ツ目珈琲', theme: 'green', logo: '',
+      api: {
+        shift: 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec',
+        timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
+        report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
+        admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
+        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+      }
+    }
+  };
+  function resolveKey() {
+    try {
+      var q = new URLSearchParams(location.search).get('shop');
+      if (q) { sessionStorage.setItem(KEY_STORE, q); return q; }
+      var s = sessionStorage.getItem(KEY_STORE);
+      if (s) return s;
+    } catch (e) { }
+    return DEFAULT_KEY;
+  }
+  var shopKey = resolveKey();
+  var current = null;
+  function applyTheme(name) {
+    var t = THEMES[name] || THEMES.green;
+    var root = document.documentElement.style;
+    root.setProperty('--brand', t.brand);
+    root.setProperty('--brand-sub', t.sub);
+    root.setProperty('--brand-accent', t.accent);
+  }
+  function applyBranding(cfg) {
+    applyTheme(cfg.theme || 'green');
+    if (!cfg.name || cfg.name === '三ツ目珈琲') return;
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var alt = imgs[i].getAttribute('alt') || '';
+      if (alt.indexOf('三ツ目珈琲') < 0) continue;
+      if (cfg.logo) {
+        imgs[i].src = cfg.logo;
+        imgs[i].setAttribute('alt', cfg.name);
+      } else {
+        var span = document.createElement('span');
+        span.textContent = cfg.name;
+        span.style.cssText = 'font-size:19px;font-weight:700;color:var(--brand);';
+        imgs[i].parentNode.replaceChild(span, imgs[i]);
+      }
+    }
+  }
+  function decorateLinks() {
+    if (shopKey === DEFAULT_KEY) return;
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var href = as[i].getAttribute('href') || '';
+      if (href.indexOf('https://liff.line.me/') === 0 || href.indexOf('/portal/') >= 0) {
+        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(shopKey));
+      }
+    }
+  }
+  function onReady(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  var ready = Promise.race([fetch(REGISTRY_URL, { cache: 'no-cache' }), new Promise(function (res) { setTimeout(function () { res(null); }, 3000); })])
+    .then(function (r) { return r.json(); })
+    .then(function (reg) {
+      var cfg = (reg && reg.shops && reg.shops[shopKey]) || FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    })
+    .catch(function () {
+      var cfg = FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
+      current = cfg; current.key = shopKey;
+      onReady(function () { applyBranding(cfg); decorateLinks(); });
+      return cfg;
+    });
+  return {
+    key: shopKey,
+    ready: ready,
+    get: function () { return current; },
+    apiFor: function (name) { return current && current.api ? (current.api[name] || '') : ''; },
+    themes: THEMES
+  };
+})();
+</script>
 
 <script>
   var LIFF_ID = '2012734423-wNqztLhN';
@@ -207,7 +313,7 @@ var IdentityBaton = (function () {
     document.body.innerHTML =
       '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#f7f7f2;">' +
       '<div style="text-align:center;max-width:340px;">' +
-      '<div style="font-size:19px;font-weight:700;color:#0A5A0B;margin-bottom:14px;">アクセス権がありません</div>' +
+      '<div style="font-size:19px;font-weight:700;color:var(--brand);margin-bottom:14px;">アクセス権がありません</div>' +
       '<div style="font-size:15px;line-height:1.8;color:#333;">管理者に設定をしてもらってください。</div>' +
       '</div></div>';
   }
@@ -216,6 +322,7 @@ var IdentityBaton = (function () {
     try {
       setLoading('初期化中…');
       await liff.init({ liffId: LIFF_ID });
+      await ShopConfig.ready; var __u = ShopConfig.apiFor('shift'); if (__u) API_URL = __u;
       if (!liff.isLoggedIn()) { setLoading('LINEログインへ移動します…'); liff.login(); return; }
       setLoading('データ取得中…');
       var idToken = liff.getIDToken();
