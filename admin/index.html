@@ -133,6 +133,12 @@
   .person-row{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:11px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; cursor:pointer; font-size:14px;}
   .person-row.sel{background:rgba(127,127,127,.14); border-color:var(--muted); font-weight:bold;}
   .btn-mini{padding:7px 12px; font-size:13px; margin-top:8px;}
+
+  .subs-table{border-collapse:collapse; font-size:11px; white-space:nowrap;}
+  .subs-table th, .subs-table td{border:1px solid var(--line); padding:3px 4px; text-align:center;}
+  .subs-table th.name, .subs-table td.name{position:sticky; left:0; background:var(--card); text-align:left; font-size:12px; z-index:1;}
+  .subs-table td.closed{background:#eee;}
+  .subs-table .sun{color:#c0392b;} .subs-table .sat{color:#2471a3;}
 </style>
 </head>
 <body>
@@ -1086,27 +1092,32 @@ function renderSubsView(){
   const cur = new Date(p.start + 'T00:00:00');
   const last = new Date(p.end + 'T00:00:00');
   while (cur <= last) {
-    const ds = cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2);
-    if (!closed[ds]) days.push(ds);
+    days.push(cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2));
     cur.setDate(cur.getDate() + 1);
   }
-  box.innerHTML = state.shiftSetup.employees.map(function(e){
+  let html = '<div style="overflow-x:auto;"><table class="subs-table"><tr><th class="name">名前</th>';
+  days.forEach(function(ds){
+    const wd = wdChar_(ds);
+    html += '<th class="' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + ds.slice(8) + '<br>' + wd + '</th>';
+  });
+  html += '</tr>';
+  state.shiftSetup.employees.forEach(function(e){
     const subs = state.shiftSubs[e.id] || {};
-    let ok = 0, off = 0, none = 0;
-    const rows = days.map(function(ds){
+    const hasAny = Object.keys(subs).length > 0;
+    html += '<tr><td class="name">' + esc(e.surname) + '</td>';
+    days.forEach(function(ds){
+      if (closed[ds]) { html += '<td class="closed"></td>'; return; }
       const s = subs[ds];
-      const label = ds.slice(5).replace('-', '/') + '（' + wdChar_(ds) + '）';
-      if (!s) { none++; return '<div class="slot-row"><span class="slot-frame">' + label + '</span><span>未定</span></div>'; }
-      if (s.state === 'off') { off++; return '<div class="slot-row"><span class="slot-frame">' + label + '</span><span>休み</span></div>'; }
-      ok++;
-      return '<div class="slot-row"><span class="slot-frame">' + label + '</span><span>' + esc(s.label || '出勤可') + ' ' + esc(s.start) + '-' + esc(s.end) + '</span></div>';
-    }).join('');
-    const summary = (ok + off + none === 0) ? '提出なし'
-      : '出勤可 ' + ok + '日 ・ 休み ' + off + '日 ・ 未定 ' + none + '日';
-    return '<details style="border:1px solid var(--line); border-radius:8px; margin-bottom:6px; padding:6px 10px;">' +
-      '<summary style="cursor:pointer; padding:6px 0; font-size:14px;"><b>' + esc(e.name) + '</b>　<span class="emp-sub">' + summary + '</span></summary>' +
-      rows + '</details>';
-  }).join('');
+      if (s && s.state === 'ok') html += '<td>' + esc(s.start) + '-' + esc(s.end) + '</td>';
+      else if (s && s.state === 'off') html += '<td>✖️</td>';
+      else if (hasAny) html += '<td>-</td>';
+      else html += '<td></td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table></div>' +
+    '<p class="note" style="text-align:left;">時間＝出勤可の提出 ／ ✖️＝休み ／ -＝未定（提出はあるがその日は未入力） ／ 空欄＝未提出</p>';
+  box.innerHTML = html;
 }
 async function loadShiftData(){
   if (!state.shiftPeriodId || !state.shiftSetup) return;
