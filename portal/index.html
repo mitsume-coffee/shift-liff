@@ -41,8 +41,13 @@
   a.menu-btn.slate { background: #595959; }
   a.menu-btn.wine { background: #6b2237; }
   a.menu-btn.teal { background: #0e7c86; }
+  a.menu-btn.purple { background: #7050a0; }
+  a.menu-btn.charcoal { background: #3a3a3a; }
   a.menu-btn.disabled { background: #c9c9c4; color: #8a8a84; pointer-events: none; }
   a.menu-btn.disabled .d { opacity: .8; }
+  .group-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .group-tabs button { flex: 1; font: inherit; font-size: 14px; padding: 11px 4px; border: 1px solid #ddd; background: #fff; border-radius: 8px; cursor: pointer; color: #333; }
+  .group-tabs button.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; }
   .note { font-size: 12px; color: #8a8578; text-align: center; margin-top: 20px; line-height: 1.7; }
   .copy { font-size: 11px; color: #b3aea0; text-align: center; margin: 18px 0 10px; }
   .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #d8d8ce; border-top-color: #8a8a84; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 5px; }
@@ -71,30 +76,10 @@
   <div class="sub" id="greeting">Mitsume Coffee</div>
 </header>
 <main>
-  <a class="menu-btn blue" href="https://liff.line.me/2012734423-JWdExkSG">
-    <span class="t">タイムカード</span>
-    <span class="d">出社・退社の打刻（店の近くでのみ押せます）</span>
-  </a>
-  <a class="menu-btn olive" href="https://liff.line.me/2012734423-dIDvKWqD">
-    <span class="t">壊れ物報告</span>
-    <span class="d">店の物が壊れたら、ここから報告してください</span>
-  </a>
-  <a class="menu-btn green" href="https://liff.line.me/2012734423-wNqztLhN">
-    <span class="t">シフト提出</span>
-    <span class="d">来月のシフト希望を出す・直す</span>
-  </a>
-  <a class="menu-btn slate" href="https://liff.line.me/2012734423-APRgg27M">
-    <span class="t">シフト照会</span>
-    <span class="d">確定したシフトを見る・カレンダーに入れる</span>
-  </a>
-  <a class="menu-btn teal" href="https://liff.line.me/2012734423-YOqNk4Gp">
-    <span class="t">衛生チェック</span>
-    <span class="d">毎日の衛生管理チェックと計画の確認</span>
-  </a>
-  <a class="menu-btn wine disabled" id="adminBtn" href="https://liff.line.me/2012734423-NsDIKn5t">
-    <span class="t">管理画面</span>
-    <span class="d" id="adminBtnDesc"><span class="spinner"></span>店主・管理者用（確認中…）</span>
-  </a>
+  <div id="groupTabs" class="group-tabs"></div>
+  <div id="menuArea">
+    <p class="note" style="margin-top:4px;"><span class="spinner"></span>メニューを読み込み中…</p>
+  </div>
   <p class="note">このページはグループの固定メッセージから開けます。<br>アプリが増えたらここにボタンが増えます。</p>
   <p class="copy">© 2026 Giorno LLC</p>
 </main>
@@ -263,19 +248,136 @@ var ShopConfig = (function () {
   };
 })();
 </script>
-
 <script>
   // 開いた人の名前（LINEプロフィール）であいさつを表示する。
-  // 管理ボタンは、開いた人が管理者（従業員マスターのロール=admin）のときだけ有効になる。
-  // 判定は管理API（サーバ側）で行い、失敗・対象外ならグレイアウトのまま。
-  // 表示だけは端末キャッシュ（localStorage）の前回判定で即時に行い、最新判定で上書きする。
+  // メニューは固定ボタンではなく、管理API（サーバ側）の getPortal で
+  // 「本人のレベル」と「機能権限の設定（グループ・名前・色・並び）」を取って描く。
+  // 管理画面への入口ボタンは廃止し、管理系メニューは管理アプリへ画面指定（?view=）で直接開く。
+  // getPortal が失敗・タイムアウト（3秒）したら、従来のスタッフ系固定ボタン
+  // （管理系なし）にフォールバックして業務を止めない。
+  // 表示だけは端末キャッシュ（localStorage）とバトンの名前で即時に行う。
   const PORTAL_LIFF_ID = '2012734423-1btygsyk';
   var ADMIN_API_URL = 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec';
   var REPORT_API_URL = 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec';
+  var ADMIN_LIFF_URL = 'https://liff.line.me/2012734423-NsDIKn5t';
 
+  // メニューIDごとのリンク先（スタッフ系）と説明文（従来文言を保持）。
+  // 名前と色は設定（getPortal の返却）が正。説明文だけ画面側で持つ。
+  var STAFF_LINKS = {
+    punch: 'https://liff.line.me/2012734423-JWdExkSG',
+    reportForm: 'https://liff.line.me/2012734423-dIDvKWqD',
+    submit: 'https://liff.line.me/2012734423-wNqztLhN',
+    roster: 'https://liff.line.me/2012734423-APRgg27M',
+    hygiene: 'https://liff.line.me/2012734423-YOqNk4Gp'
+  };
+  var MENU_DESC = {
+    punch: '出社・退社の打刻（店の近くでのみ押せます）',
+    reportForm: '店の物が壊れたら、ここから報告してください',
+    submit: '来月のシフト希望を出す・直す',
+    roster: '確定したシフトを見る・カレンダーに入れる',
+    hygiene: '毎日の衛生管理チェックと計画の確認',
+    reports: '報告の一覧と対応状況を見る',
+    timecard: '全員分の打刻を見る',
+    emp: '従業員マスターの追加・編集（ロール・管理店舗）',
+    period: 'シフト募集の期間（期間マスター）',
+    store: '顧客・店舗ごとの設定、店舗の追加',
+    shift: '提出から案を作って、直して確定する',
+    perms: '機能ごとに開ける人を設定'
+  };
+  var MENU_COLORS = ['green', 'olive', 'blue', 'slate', 'wine', 'teal', 'purple', 'charcoal'];
+  // フォールバック用：従来のスタッフ系固定ボタン（名前・色も従来通り）
+  var FALLBACK_MENUS = [
+    { id: 'punch', name: 'タイムカード', color: 'blue' },
+    { id: 'reportForm', name: '壊れ物報告', color: 'olive' },
+    { id: 'submit', name: 'シフト提出', color: 'green' },
+    { id: 'roster', name: 'シフト照会', color: 'slate' },
+    { id: 'hygiene', name: '衛生チェック', color: 'teal' }
+  ];
+
+  function escapeHtml(s) {
+    return String(s == null ? '').replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function menuUrl(id) {
+    if (STAFF_LINKS[id]) return STAFF_LINKS[id];
+    return ADMIN_LIFF_URL + '?view=' + encodeURIComponent(id);
+  }
+  function menuAnchor(m) {
+    var color = MENU_COLORS.indexOf(m.color) >= 0 ? m.color : 'green';
+    return '<a class="menu-btn ' + color + '" href="' + menuUrl(m.id) + '">' +
+      '<span class="t">' + escapeHtml(m.name) + '</span>' +
+      '<span class="d">' + escapeHtml(MENU_DESC[m.id] || '') + '</span></a>';
+  }
+  // 動的に描いたリンクにも店舗キー（?shop=）を付ける（ShopConfig.decorateLinks は
+  // 初期表示時点のリンクしか対象にしないため、描画のたびにこちらでも付ける）。
+  function decorateMenuLinks() {
+    try {
+      if (!window.ShopConfig || ShopConfig.key === 'M10001-S001') return;
+      var as = document.querySelectorAll('#menuArea a[href]');
+      for (var i = 0; i < as.length; i++) {
+        var href = as[i].getAttribute('href') || '';
+        if (href.indexOf('https://liff.line.me/') === 0 && href.indexOf('shop=') < 0) {
+          as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(ShopConfig.key));
+        }
+      }
+    } catch (e) { }
+  }
+
+  var portalState = { groups: [], sel: 0 };
+  function renderTabs() {
+    var box = document.getElementById('groupTabs');
+    if (!box) return;
+    if (portalState.groups.length <= 1) { box.innerHTML = ''; return; }
+    box.innerHTML = portalState.groups.map(function (g, i) {
+      return '<button type="button" data-gtab="' + i + '"' + (i === portalState.sel ? ' class="on"' : '') + '>' + escapeHtml(g.name) + '</button>';
+    }).join('');
+    var btns = box.querySelectorAll('[data-gtab]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', function () {
+        portalState.sel = Number(this.getAttribute('data-gtab')) || 0;
+        renderTabs();
+        renderGroupMenus();
+      });
+    }
+  }
+  function renderGroupMenus() {
+    var area = document.getElementById('menuArea');
+    var g = portalState.groups[portalState.sel];
+    if (!area || !g) return;
+    area.innerHTML = g.menus.map(menuAnchor).join('');
+    decorateMenuLinks();
+  }
+  function renderPortal(data) {
+    var groups = [];
+    var src = (data && data.groups) || [];
+    for (var i = 0; i < src.length; i++) {
+      var menus = [];
+      var ms = src[i].menus || [];
+      for (var j = 0; j < ms.length; j++) {
+        // 説明文を持たないID（closing 等のボタンでないもの・未知のID）は描かない
+        if (ms[j] && ms[j].id && MENU_DESC[ms[j].id]) menus.push(ms[j]);
+      }
+      if (menus.length) groups.push({ name: src[i].name || '', menus: menus });
+    }
+    if (!groups.length) { renderFallback(); return; }
+    portalState.groups = groups;
+    portalState.sel = 0;
+    renderTabs();
+    renderGroupMenus();
+  }
+  function renderFallback() {
+    portalState.groups = [];
+    portalState.sel = 0;
+    var tabs = document.getElementById('groupTabs');
+    if (tabs) tabs.innerHTML = '';
+    var area = document.getElementById('menuArea');
+    if (area) area.innerHTML = FALLBACK_MENUS.map(menuAnchor).join('');
+    decorateMenuLinks();
+  }
   // 管理者判定の端末キャッシュ（localStorage、2026-12-01 本人決定）：
-  // 前回の判定結果で管理ボタンを即時に描き、裏で取り直した最新の判定で上書きする。
-  // 管理画面を開いた先でもサーバ側で判定し直すので、先に光らせても安全面は崩れない。
+  // あいさつの名前を即時に出すために使う（管理ボタン自体は廃止）。
+  // 判定の正はサーバ側（各画面・各GAS）なので、先に名前を出しても安全面は崩れない。
   const ADMIN_CACHE_KEY = 'tenchoAdminCacheV1';
   function readAdminCache(){
     try {
@@ -288,11 +390,13 @@ var ShopConfig = (function () {
     try { localStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify({ name: name || '', admin: !!admin, at: Date.now() })); } catch (e) { }
   }
 
-  function callCheckAdmin(idToken){
+  // getPortal：本人のレベルと、見えるメニュー（グループ組み立て済み）を取る。
+  // 失敗・タイムアウト（3秒）は null を返し、呼び出し側がフォールバックする。
+  function callGetPortal(idToken){
     return new Promise(function(resolve){
       const cb = 'cb_' + Math.random().toString(36).slice(2);
-      const url = ADMIN_API_URL + '?api=1&action=checkAdmin&callback=' + cb + '&idToken=' + encodeURIComponent(idToken);
-      const timer = setTimeout(function(){ cleanup(); resolve(null); }, 15000);
+      const url = ADMIN_API_URL + '?api=1&action=getPortal&callback=' + cb + '&idToken=' + encodeURIComponent(idToken);
+      const timer = setTimeout(function(){ cleanup(); resolve(null); }, 3000);
       function cleanup(){ delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
       window[cb] = function(res){ clearTimeout(timer); cleanup(); resolve(res && res.ok ? res.data : null); };
       const s = document.createElement('script');
@@ -359,7 +463,6 @@ var ShopConfig = (function () {
       document.body.appendChild(d);
     }
   }
-
   // 下の階層に残っていたスプラッシュが再び見えたとき（例: タイムカードを
   // ✖️で閉じたら残っていたスプラッシュが表示される）への対応。
   // スプラッシュ表示から時間が経っていれば、ボタンをすぐ出す。
@@ -374,24 +477,13 @@ var ShopConfig = (function () {
   });
 
   (async function(){
-    const btn = document.getElementById('adminBtn');
-    const desc = document.getElementById('adminBtnDesc');
     const greet = document.getElementById('greeting');
-    function paintAdmin(admin){
-      if (admin) {
-        btn.classList.remove('disabled');
-        desc.textContent = '店主・管理者用（従業員マスター・期間・店舗設定）';
-      } else {
-        btn.classList.add('disabled');
-        desc.textContent = '店主・管理者用';
-      }
+    function paintGreeting(name){
+      if (name) greet.textContent = name + 'さん、' + greetingWord() + '。';
     }
-    // 端末キャッシュがあれば、前回の判定でまず描く（この後の最新判定で上書きされる）
+    // 端末キャッシュがあれば、前回の名前であいさつをまず描く（この後の最新情報で上書きされる）
     const cache0 = readAdminCache();
-    if (cache0) {
-      if (cache0.name) greet.textContent = cache0.name + 'さん、' + greetingWord() + '。';
-      paintAdmin(cache0.admin);
-    }
+    if (cache0) paintGreeting(cache0.name);
     // スプラッシュ表示中（直URLを開いた直後）は、ロゴが出きるまでメニューを出さない。
     // バトン・ログイン済みの即時経路でも、スプラッシュ中はここで待ってから進む
     // （待たないとアニメの途中でメニューが開いてしまう。2026-12-02 本人報告）
@@ -406,17 +498,15 @@ var ShopConfig = (function () {
       }
       await new Promise(function(res){ setTimeout(res, 3500); });
     }
-    // バトンがあれば取り直さない（各アプリから戻ってきたときはここで終わる）
+    // バトンがあれば、本人情報は取り直さない（あいさつと保持エリアに使う）。
+    // ただしメニューは設定とレベルで決まるため、描画には getPortal が要る。
+    // バトンがあっても LIFF 初期化と getPortal は行う（本人情報の取得とは別）。
     const baton0 = IdentityBaton.read();
-    if (baton0 && baton0.name) {
+    const hasBaton = !!(baton0 && baton0.name);
+    if (hasBaton) {
       try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
       IdentityBaton.apply(baton0);
-      await passSplash();
-      document.documentElement.classList.remove('splash-on');
-      greet.textContent = baton0.name + 'さん、' + greetingWord() + '。';
-      paintAdmin(!!baton0.admin);
-      writeAdminCache(baton0.name, !!baton0.admin);
-      return;
+      paintGreeting(baton0.name);
     }
     let loggedIn = false;
     try {
@@ -425,8 +515,17 @@ var ShopConfig = (function () {
       loggedIn = liff.isLoggedIn();
     } catch (e) { loggedIn = false; }
     if (!loggedIn) {
+      if (hasBaton) {
+        // 各アプリから戻ってきた等：本人確認はできていないが、バトンの名前で
+        // あいさつは出ている。メニューはスタッフ系固定ボタン（リンク自体は
+        // ログイン不要で開ける）で業務を止めない。
+        await passSplash();
+        document.documentElement.classList.remove('splash-on');
+        renderFallback();
+        return;
+      }
       // LIFFリンクから開かれていない（グループに貼ったURLを直接開いた等）と
-      // 本人確認ができず、あいさつも管理ボタンも効かない。
+      // 本人確認ができず、あいさつもメニュー出し分けも効かない。
       // LINEアプリ内で開かれているなら、ロゴ画面を少し見せてから
       // LIFFリンクへ自動で寄せる（1回だけ）。
       const inLineApp = /Line\//i.test(navigator.userAgent);
@@ -458,38 +557,38 @@ var ShopConfig = (function () {
         return;
       }
       document.documentElement.classList.remove('splash-on');
-      paintAdmin(false); return;
+      renderFallback(); return;
     }
     await passSplash();
     document.documentElement.classList.remove('splash-on');
     try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
     try {
       const idToken = liff.getIDToken() || '';
-      // 名前取得と管理者判定は同時に走らせる（判定を名前待ちで遅らせない）
+      // 名前取得とポータル情報取得は同時に走らせる（取得を名前待ちで遅らせない）
       const profileP = liff.getProfile().catch(function(){ return null; });
-      const adminP = idToken ? callCheckAdmin(idToken) : Promise.resolve(null);
+      const portalP = idToken ? callGetPortal(idToken) : Promise.resolve(null);
       const profile = await profileP;
-      const myName = (profile && profile.displayName) || '';
-      if (myName) {
-        greet.textContent = myName + 'さん、' + greetingWord() + '。';
-      }
-      if (!idToken) { paintAdmin(false); return; }
+      const myName = (profile && profile.displayName) || (baton0 && baton0.name) || '';
+      paintGreeting(myName);
+      if (!idToken) { renderFallback(); return; }
       const accessP = callAccess(idToken, myName);
-      const data = await adminP;
-      // 最新の判定で端末キャッシュの先行表示を上書きする
-      paintAdmin(!!(data && data.admin));
-      // 最初に来たときだけ、名前・所属・管理者フラグをバトンに残す（以後は使い回す）
+      const data = await portalP;
+      // メニュー描画：取れなければスタッフ系固定ボタンへフォールバック
+      if (data && data.groups) renderPortal(data);
+      else renderFallback();
+      // バトンには名前・所属と、管理権限フラグ（レベル2以上＝管理権限あり）を残す
       const acc = await accessP;
-      writeAdminCache(myName, !!(data && data.admin));
+      const level = (data && typeof data.level === 'number') ? data.level : 0;
+      writeAdminCache(myName, level >= 2);
       IdentityBaton.write({
         name: myName,
-        admin: !!(data && data.admin),
+        admin: level >= 2,
         stores: (acc && acc.stores) || [],
         storeId: (acc && acc.storeId) || '',
         allowed: acc ? !!acc.allowed : null
       });
     } catch (e) {
-      paintAdmin(false);
+      renderFallback();
     }
   })();
 </script>
