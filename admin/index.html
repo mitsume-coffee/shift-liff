@@ -153,6 +153,11 @@
 
   <div id="viewLoading" class="loading"><span class="spinner big"></span>読み込み中…</div>
 
+  <div id="viewError" class="hidden" style="text-align:center; padding:28px 12px;">
+    <p id="viewErrorText" style="margin-bottom:16px; line-height:1.7;">読み込みに失敗しました。</p>
+    <button class="btn btn-primary" onclick="retryInit()">もう一度読み込む</button>
+  </div>
+
   <div id="viewBlocked" class="blocked hidden">
     <div class="big">🔒</div>
     <p>この画面は管理者だけが使えます。<br>管理者として登録されたLINEアカウントで開いてください。</p>
@@ -608,7 +613,13 @@ function callApi(action, params){
 }
 
 /***** 初期化 *****/
+let initRunning = false;
+function retryInit(){ init(); }
 async function init(){
+  if (initRunning) return;
+  initRunning = true;
+  $('viewError').classList.add('hidden');
+  $('viewLoading').classList.remove('hidden');
   try {
     await liff.init({ liffId: LIFF_ID });
     await ShopConfig.ready; var __u = ShopConfig.apiFor('admin'); if (__u) API_URL = __u;
@@ -620,7 +631,12 @@ async function init(){
       const profile = await liff.getProfile().catch(function(){ return null; });
       state.name = (profile && profile.displayName) || '';
     }
-    const data = await callApi('getAdmin');
+    let data = null, lastErr = null;
+    for (let attempt = 1; attempt <= 3 && !data; attempt++) {
+      try { data = await callApi('getAdmin'); }
+      catch (e) { lastErr = e; if (attempt < 3) await new Promise(function(r){ setTimeout(r, 1500); }); }
+    }
+    if (!data) throw lastErr || new Error('通信に失敗しました');
     state.admin = data.admin; state.employees = data.employees || [];
     state.periods = data.periods || []; state.settings = data.settings || {};
     state.perms = data.perms || {};
@@ -645,8 +661,11 @@ async function init(){
     if (String(e.message || '').indexOf('管理者として登録されていません') >= 0) {
       $('viewBlocked').classList.remove('hidden');
     } else {
-      showMsg('読み込みに失敗しました: ' + e.message);
+      $('viewErrorText').textContent = '読み込みに失敗しました：' + (e.message || '') + '　通信の調子が悪い時によく起きます。下のボタンでやり直せます。';
+      $('viewError').classList.remove('hidden');
     }
+  } finally {
+    initRunning = false;
   }
 }
 
