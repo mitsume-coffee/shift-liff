@@ -51,8 +51,7 @@
   .menu-btn .d{display:block; font-size:13px; opacity:.92; margin-top:4px;}
   .menu-btn.green{background:var(--green);} .menu-btn.olive{background:var(--olive);}
   .menu-btn.blue{background:#2b6cb0;} .menu-btn.slate{background:#595959;} .menu-btn.wine{background:var(--wine);}
-  .menu-btn.purple{background:#7050a0;}
-  .menu-btn.charcoal{background:#3a3a3a;}
+  .menu-btn.purple{background:#7050a0;} .menu-btn.charcoal{background:#3a3a3a;}
   .badge.scope{background:#f3e8ee; color:var(--wine); border:1px solid var(--wine);}
   .btn-portal{background:#fff; border:1px solid var(--line); color:var(--muted); margin:0 0 12px;}
   .store-filter{display:flex; align-items:center; gap:8px; margin:0 0 12px;}
@@ -99,6 +98,33 @@
   .cand .csub{font-size:12px; color:var(--muted); margin-top:2px;}
   .linkbox{background:#fbfbf7; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.6;}
   .mini-btn{display:inline-block; padding:6px 12px; border-radius:8px; border:1px solid #d33; color:#a00; background:#fff; font-size:13px; font-weight:700; cursor:pointer; margin-top:6px;}
+  .menu-btn.teal{background:#0e7c86;}
+  .menu-group-h{font-size:13px; font-weight:700; color:var(--muted); margin:16px 2px 8px;}
+  .menu-group-h:first-child{margin-top:0;}
+  .mc-hrow{display:flex; gap:8px; align-items:center; background:var(--green); border-radius:10px; padding:10px; margin:18px 0 10px;}
+  .mc-hrow input{flex:1; font-size:15px; font-weight:700; padding:9px; border:none; border-radius:8px; color:#123d13; background:#fff; min-width:0; width:auto;}
+  .mc-ord{display:flex; flex-direction:column; gap:4px;}
+  .mc-ord button{width:36px; height:32px; font-size:14px; border:1px solid rgba(255,255,255,.5); background:#fff; color:#222; border-radius:8px; cursor:pointer;}
+  .mc-ord button:disabled{opacity:.35;}
+  .mc-hdel{border:none; background:rgba(255,255,255,.92); border-radius:8px; width:36px; height:34px; cursor:pointer; flex:none; color:#c0392b; display:flex; align-items:center; justify-content:center;}
+  .mc-mrow{display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; background:#fff;}
+  .mc-mrow .mc-body{flex:1; min-width:0;}
+  .mc-orig{font-size:12px; color:var(--muted); background:#f4f4ec; border-radius:6px; padding:4px 8px; margin-bottom:8px; display:inline-block;}
+  .mc-row2{display:flex; gap:8px; align-items:center; margin-top:6px;}
+  .mc-sel-min{flex:1.15; min-width:0; width:auto;}
+  .mc-color-btn{flex:1; display:flex; align-items:center; gap:7px; font-size:14px; padding:11px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); cursor:pointer; min-width:0;}
+  .mc-color-btn .cname{flex:1; text-align:left;}
+  .mc-color-btn .car{color:var(--muted); font-size:11px;}
+  .mc-swatch{width:20px; height:20px; border-radius:50%; flex:none; border:1px solid var(--line);}
+  .mc-palette{display:none; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .mc-palette.open{display:flex;}
+  .mc-pal-item{width:56px; padding:6px 2px 4px; border:2px solid transparent; border-radius:10px; background:#f4f4ec; cursor:pointer; text-align:center;}
+  .mc-pal-item.on{border-color:var(--green);}
+  .mc-pal-item .dot{display:block; width:24px; height:24px; border-radius:50%; margin:0 auto 3px; border:1px solid var(--line);}
+  .mc-pal-item .pn{font-size:10px; color:var(--ink);}
+  .mc-grip{font-size:22px; color:var(--muted); cursor:grab; padding:4px 2px; touch-action:none; user-select:none; -webkit-user-select:none; line-height:1;}
+  .mc-mrow.dragging{box-shadow:0 10px 28px rgba(0,0,0,.25); opacity:.97;}
+  .mc-drop-ph{border:2px dashed var(--line); border-radius:12px; margin-bottom:10px; background:#f4f4ec;}
   .hidden{display:none !important;}
   .blocked{text-align:center; padding:40px 20px;}
   .blocked .big{font-size:44px;}
@@ -168,13 +194,7 @@
 
     <!-- 管理ポータル -->
     <section id="secPortal">
-      <div class="menu-btn blue" id="menuTimecard" onclick="showView('timecard')"><span class="t">タイムカード照会</span><span class="d">全員分の打刻を見る</span></div>
-      <div class="menu-btn wine" id="menuReports" onclick="showView('reports')"><span class="t">壊れ物報告</span><span class="d">報告の一覧と対応状況を見る</span></div>
-      <div class="menu-btn green" id="menuEmp" onclick="showView('emp')"><span class="t">従業員</span><span class="d">従業員マスターの追加・編集（ロール・管理店舗）</span></div>
-      <div class="menu-btn slate" id="menuPeriod" onclick="showView('period')"><span class="t">期間</span><span class="d">シフト募集の期間（期間マスター）</span></div>
-      <div class="menu-btn olive" id="menuStore" onclick="showView('store')"><span class="t">店舗管理</span><span class="d">顧客・店舗ごとの設定、店舗の追加</span></div>
-      <div class="menu-btn purple" id="menuShift" onclick="showView('shift')"><span class="t">シフトを作る</span><span class="d">提出から案を作って、直して確定する</span></div>
-      <div class="menu-btn charcoal hidden" id="menuPerms" onclick="showView('perms')"><span class="t">権限設定</span><span class="d">機能ごとに、店長以上に開けるか設定（オーナーのみ）</span></div>
+      <div id="menuList"><div class="loading">読み込み中…</div></div>
     </section>
 
     <!-- シフトを作る -->
@@ -321,11 +341,12 @@
       </div>
     </section>
 
-    <!-- 権限設定（オーナーのみ） -->
+    <!-- 権限設定 -->
     <section id="secPerms" class="hidden">
-      <div id="permsList"><div class="loading">読み込み中…</div></div>
-      <button class="btn btn-save" id="btnSavePerms" onclick="savePerms()">権限を保存</button>
-      <p class="note">機能ごとに「店長以上に開けるか」を決められます。オーナー（全社管理）は常に全機能を使えます。この「権限設定」と「店舗の追加」は常時オーナーのみです。</p>
+      <div id="menuCfgList"><div class="loading">読み込み中…</div></div>
+      <button class="btn btn-add" id="btnAddGroup" onclick="addMenuGroup()">＋ グループを追加</button>
+      <button class="btn btn-save" id="btnSaveMenuCfg" onclick="saveMenuConfig()">権限を保存</button>
+      <p class="note">緑の見出しから次の見出しまでが、そのグループのメニューです。メニューは左の「≡」をつまんで引っ張ると動かせます（見出しを越えると所属グループが変わります）。グループの ↑↓ は、見出しと中のメニュー全部がひとかたまりで隣のグループと入れ替わります。グループを削除すると、中のメニューは上のグループに移ります。「非表示」は誰にも出さない設定で、権限設定だけは非表示にできません。管理者は常に全ての機能を使えます。</p>
     </section>
   </div>
 
@@ -348,13 +369,14 @@
       </div>
       <label class="flabel">ロール</label>
       <select id="empRoll">
-        <option value="">一般スタッフ</option>
-        <option value="Admin">Admin（全社管理）</option>
-        <option value="Manager">Manager（店舗管理者）</option>
+        <option value="">一般</option>
+        <option value="副店長">副店長</option>
+        <option value="店長">店長</option>
+        <option value="管理者">管理者</option>
       </select>
-      <label class="flabel">管理店舗（Manager のとき必須）</label>
+      <label class="flabel">管理店舗（副店長・店長のとき必須）</label>
       <select id="empBelong"></select>
-      <p class="note">Admin は全店舗が対象（管理店舗はブランク）。Manager は担当する店舗を必ず選んでください。一般スタッフはブランクでOKです。</p>
+      <p class="note">管理者は全店舗が対象（管理店舗はブランク）。副店長・店長は担当する店舗を必ず選んでください。一般はブランクでOKです。管理者がいなくなる変更（最後の管理者の格下げ・退職）は保存できません。</p>
       <label class="flabel">誕生日（任意）</label>
       <input type="date" id="empBirthday">
       <div class="two">
@@ -495,7 +517,7 @@ var ShopConfig = (function () {
         timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
         report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
         admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
-        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jj7P7-WJsZiPZaj6D/exec'
       }
     }
   };
@@ -584,7 +606,7 @@ const state = { idToken:'', name:'', admin:null, employees:[], periods:[], setti
                 stores:[], customerName:'', customerId:'', homeStoreId:'S001', myScope:'',
                 currentStore:'', storeSettings:{}, filterStore:'', editPeriodStore:'',
                 shiftSetup:null, shiftPeriodId:'', shiftRows:{}, shiftDirty:false, shiftStatus:'', shiftSubs:{}, shiftSubsUpdatedAt:'', shiftEdit:null, shiftArm:'',
-                perms:{}, permFeatures:[] };
+                perms:{}, menus:[], menuCfg:null, menuCfgOrig:{} };
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -640,6 +662,7 @@ async function init(){
     state.admin = data.admin; state.employees = data.employees || [];
     state.periods = data.periods || []; state.settings = data.settings || {};
     state.perms = data.perms || {};
+    state.menus = data.menus || [];
     state.stores = data.stores || []; state.customerName = data.customerName || '';
     state.customerId = data.customerId || ''; state.homeStoreId = data.homeStoreId || 'S001';
     state.myScope = (data.admin && data.admin.scope) || '';
@@ -656,6 +679,8 @@ async function init(){
     renderEmpList(); renderPeriodList(); renderStoreHome();
     try { history.replaceState({ v: 'portal' }, ''); } catch (e) {}
     showView('portal');
+    const wantView = requestedView_();
+    if (wantView) showView(wantView);
   } catch (e) {
     $('viewLoading').classList.add('hidden');
     if (String(e.message || '').indexOf('管理者として登録されていません') >= 0) {
@@ -695,6 +720,8 @@ async function reloadData(){
     const data = await callApi('getAdmin', { payload: JSON.stringify({ storeId: state.filterStore }) });
     state.employees = data.employees || [];
     state.periods = data.periods || [];
+    if (data.perms) state.perms = data.perms;
+    if (data.menus) { state.menus = data.menus; renderMenu(); }
     renderEmpList(); renderPeriodList();
   } catch (e) { showMsg('読み込みに失敗しました: ' + e.message); }
 }
@@ -707,19 +734,41 @@ async function reloadData(){
 const VIEW_FEATURE = { timecard:'timecard', reports:'reports', emp:'emp', period:'period', store:'store', shift:'shift' };
 function viewAllowed(view){
   if (view === 'portal') return true;
-  if (view === 'perms') return state.myScope === 'all'; // 権限設定は常時オーナーのみ
+  if (view === 'perms') return state.perms['perms'] !== false; // 権限設定は設定に従う（管理者は常時可）
   const f = VIEW_FEATURE[view];
   if (!f) return true;
   return state.perms[f] !== false;
 }
-function applyPermVisibility(){
-  const map = { menuTimecard:'timecard', menuReports:'reports', menuEmp:'emp', menuPeriod:'period', menuStore:'store', menuShift:'shift' };
-  Object.keys(map).forEach(function(id){
-    const el = $(id);
-    if (el) el.classList.toggle('hidden', state.perms[map[id]] === false);
+/* メニューは設定（並び・名前・色・グループ）から生成する（2026-12-07） */
+const MENU_VIEW = { timecard:'timecard', reports:'reports', emp:'emp', period:'period', store:'store', shift:'shift', perms:'perms' };
+const MENU_DESC = { timecard:'全員分の打刻を見る', reports:'報告の一覧と対応状況を見る', emp:'従業員マスターの追加・編集（ロール・管理店舗）', period:'シフト募集の期間（期間マスター）', store:'顧客・店舗ごとの設定、店舗の追加', shift:'提出から案を作って、直して確定する', perms:'メニューの並び・名前・色と、開ける人を設定' };
+function renderMenu(){
+  const box = $('menuList');
+  if (!box) return;
+  let html = '', lastGroup = null;
+  (state.menus || []).forEach(function(m){
+    if (m.id === 'closing' || !m.allowed) return;
+    const view = MENU_VIEW[m.id];
+    if (!view) return;
+    if (m.group && m.group !== lastGroup) { html += '<div class="menu-group-h">' + esc(m.group) + '</div>'; lastGroup = m.group; }
+    html += '<div class="menu-btn ' + esc(m.color || 'green') + '" onclick="showView(\'' + view + '\')"><span class="t">' + esc(m.name) + '</span>' +
+      (MENU_DESC[m.id] ? '<span class="d">' + esc(MENU_DESC[m.id]) + '</span>' : '') + '</div>';
   });
-  const mp = $('menuPerms');
-  if (mp) mp.classList.toggle('hidden', state.myScope !== 'all');
+  box.innerHTML = html || '<div class="card">表示できるメニューがありません。</div>';
+}
+function applyPermVisibility(){ renderMenu(); }
+/* ポータルから ?view= で直接開く（2026-12-07） */
+function requestedView_(){
+  try {
+    const q = new URLSearchParams(location.search || '');
+    let v = q.get('view');
+    if (!v && q.get('liff.state')) {
+      const inner = new URLSearchParams(String(q.get('liff.state')).replace(/^\?/, ''));
+      v = inner.get('view');
+    }
+    const okViews = { timecard:1, reports:1, emp:1, period:1, store:1, shift:1, perms:1 };
+    return (v && okViews[v]) ? v : '';
+  } catch (e) { return ''; }
 }
 function showView(view, fromPop){
   if (!viewAllowed(view)) view = 'portal';
@@ -738,45 +787,206 @@ function showView(view, fromPop){
   if (view === 'timecard' && !state.tcLoaded) loadTimecard();
   if (view === 'reports') loadReports();
   if (view === 'shift') loadShiftSetup();
-  if (view === 'perms') loadPerms();
+  if (view === 'perms') loadMenuConfig();
   window.scrollTo(0, 0);
 }
 
-/***** 権限設定（オーナーのみ） *****/
-async function loadPerms(){
+/***** 権限設定（メニュー設定。2026-12-07 作り直し） *****/
+const MC_COLORS = { green:{ name:'緑', hex:'#0A5A0B' }, olive:{ name:'オリーブ', hex:'#836312' }, blue:{ name:'青', hex:'#2b6cb0' }, slate:{ name:'スレート', hex:'#595959' }, wine:{ name:'ワイン', hex:'#6b2237' }, teal:{ name:'ティール', hex:'#0e7c86' }, purple:{ name:'紫', hex:'#7050a0' }, charcoal:{ name:'チャコール', hex:'#3a3a3a' } };
+const MC_ROLE_NAME = { 1:'一般', 2:'副店長', 3:'店長', 4:'管理者' };
+const MC_NO_BTN = { closing: true };
+let mcDrag = null, mcOpenPal = null;
+
+async function loadMenuConfig(){
   try {
-    const data = await callApi('getPerms');
-    state.permFeatures = data.features || [];
-    renderPerms();
+    const data = await callApi('getMenuConfig');
+    state.menuCfg = data.config;
+    state.menuCfgOrig = {};
+    (data.menus || []).forEach(function(m){ state.menuCfgOrig[m.id] = m.orig; });
+    renderMenuCfg();
   } catch (e) { showMsg('権限の読み込みに失敗しました: ' + e.message); }
 }
-function renderPerms(){
-  const box = $('permsList');
-  if (!state.permFeatures.length) { box.innerHTML = '<div class="card">機能がありません。</div>'; return; }
-  box.innerHTML = state.permFeatures.map(function(f){
-    return '<div class="card"><div class="emp-name">' + esc(f.name) + '</div>' +
-      '<label class="flabel">使える人</label>' +
-      '<select id="perm_' + esc(f.id) + '">' +
-      '<option value="owner"' + (f.level === 'owner' ? ' selected' : '') + '>オーナーのみ</option>' +
-      '<option value="manager"' + (f.level === 'manager' ? ' selected' : '') + '>店長以上</option>' +
-      '</select></div>';
-  }).join('');
+function mcGroupRange(cfg, i){
+  let end = i + 1;
+  while (end < cfg.items.length && cfg.items[end].kind !== 'group') end++;
+  return { start: i, end: end };
 }
-async function savePerms(){
-  const levels = {};
-  state.permFeatures.forEach(function(f){
-    const sel = $('perm_' + f.id);
-    if (sel) levels[f.id] = sel.value;
+const MC_TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+function renderMenuCfg(){
+  const cfg = state.menuCfg;
+  const box = $('menuCfgList');
+  if (!cfg) { box.innerHTML = '<div class="loading">読み込み中…</div>'; return; }
+  let html = '';
+  cfg.items.forEach(function(it, i){
+    if (it.kind === 'group') {
+      const r = mcGroupRange(cfg, i);
+      html += '<div class="mc-hrow" data-hid="' + esc(it.hid) + '"><div class="mc-ord">' +
+        '<button data-mcact="gup" data-i="' + i + '"' + (r.start === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button data-mcact="gdn" data-i="' + i + '"' + (r.end >= cfg.items.length ? ' disabled' : '') + '>↓</button></div>' +
+        '<input type="text" data-mchname="' + i + '" value="' + esc(it.name) + '">' +
+        '<button class="mc-hdel" data-mcact="gdel" data-i="' + i + '" title="グループを削除">' + MC_TRASH + '</button></div>';
+    } else {
+      const m = cfg.menus[it.id];
+      const opts = (it.id === 'perms' ? [1,2,3,4] : [0,1,2,3,4]).map(function(lv){
+        return '<option value="' + lv + '"' + (m.min === lv ? ' selected' : '') + '>' + (lv === 0 ? '非表示' : lv === 4 ? '管理者のみ' : MC_ROLE_NAME[lv] + '以上') + '</option>';
+      }).join('');
+      let colorBtn = '', palette = '';
+      if (!MC_NO_BTN[it.id]) {
+        const cur = MC_COLORS[m.color] || MC_COLORS.green;
+        colorBtn = '<button class="mc-color-btn" data-mcpalbtn="' + it.id + '"><span class="mc-swatch" style="background:' + cur.hex + '"></span><span class="cname">' + cur.name + '</span><span class="car">▾</span></button>';
+        const palItems = Object.keys(MC_COLORS).map(function(k){
+          return '<button class="mc-pal-item' + (m.color === k ? ' on' : '') + '" data-mcpal="' + it.id + '" data-color="' + k + '"><span class="dot" style="background:' + MC_COLORS[k].hex + '"></span><span class="pn">' + MC_COLORS[k].name + '</span></button>';
+        }).join('');
+        palette = '<div class="mc-palette' + (mcOpenPal === it.id ? ' open' : '') + '">' + palItems + '</div>';
+      }
+      html += '<div class="mc-mrow" data-id="' + it.id + '"><span class="mc-grip">≡</span><div class="mc-body">' +
+        '<div class="mc-orig"><b>' + esc(state.menuCfgOrig[it.id] || it.id) + '</b></div>' +
+        '<input type="text" data-mcmname="' + it.id + '" value="' + esc(m.name) + '">' +
+        '<div class="mc-row2"><select class="mc-sel-min" data-mcmmin="' + it.id + '">' + opts + '</select>' + colorBtn + '</div>' +
+        palette +
+        '</div></div>';
+    }
   });
-  setSaving(true, 'btnSavePerms', '権限を保存');
+  box.innerHTML = html;
+  bindMenuCfg();
+}
+function bindMenuCfg(){
+  const cfg = state.menuCfg;
+  document.querySelectorAll('[data-mcact]').forEach(function(b){
+    b.addEventListener('click', function(){
+      const i = Number(b.getAttribute('data-i'));
+      const act = b.getAttribute('data-mcact');
+      if (act === 'gdel') { cfg.items.splice(i, 1); renderMenuCfg(); }
+      else if (act === 'gup' || act === 'gdn') { mcMoveGroup(i, act === 'gup' ? -1 : 1); }
+    });
+  });
+  document.querySelectorAll('[data-mchname]').forEach(function(inp){
+    inp.addEventListener('change', function(){ cfg.items[Number(inp.getAttribute('data-mchname'))].name = inp.value; });
+  });
+  document.querySelectorAll('[data-mcmname]').forEach(function(inp){
+    inp.addEventListener('change', function(){ cfg.menus[inp.getAttribute('data-mcmname')].name = inp.value; });
+  });
+  document.querySelectorAll('[data-mcmmin]').forEach(function(sel){
+    sel.addEventListener('change', function(){ cfg.menus[sel.getAttribute('data-mcmmin')].min = Number(sel.value); });
+  });
+  document.querySelectorAll('[data-mcpalbtn]').forEach(function(b){
+    b.addEventListener('click', function(){
+      const id = b.getAttribute('data-mcpalbtn');
+      mcOpenPal = (mcOpenPal === id) ? null : id;
+      renderMenuCfg();
+    });
+  });
+  document.querySelectorAll('[data-mcpal]').forEach(function(b){
+    b.addEventListener('click', function(){
+      cfg.menus[b.getAttribute('data-mcpal')].color = b.getAttribute('data-color');
+      mcOpenPal = null;
+      renderMenuCfg();
+    });
+  });
+  document.querySelectorAll('#menuCfgList .mc-mrow .mc-grip').forEach(function(g){
+    g.addEventListener('pointerdown', function(e){
+      const el = g.closest('.mc-mrow');
+      const rect = el.getBoundingClientRect();
+      const ph = document.createElement('div');
+      ph.className = 'mc-drop-ph';
+      ph.style.height = rect.height + 'px';
+      el.parentNode.insertBefore(ph, el);
+      el.style.position = 'fixed';
+      el.style.left = rect.left + 'px';
+      el.style.top = rect.top + 'px';
+      el.style.width = rect.width + 'px';
+      el.style.margin = '0';
+      el.style.zIndex = 1000;
+      el.classList.add('dragging');
+      mcDrag = { el: el, ph: ph, offsetY: e.clientY - rect.top };
+      document.addEventListener('pointermove', mcOnDragMove);
+      document.addEventListener('pointerup', mcOnDragEnd);
+      document.addEventListener('pointercancel', mcOnDragEnd);
+      e.preventDefault();
+    });
+  });
+}
+function mcMoveGroup(i, dir){
+  const cfg = state.menuCfg;
+  const r = mcGroupRange(cfg, i);
+  if (dir < 0) {
+    let prev = -1;
+    for (let k = i - 1; k >= 0; k--) { if (cfg.items[k].kind === 'group') { prev = k; break; } }
+    if (prev < 0) return;
+    const block = cfg.items.splice(r.start, r.end - r.start);
+    Array.prototype.splice.apply(cfg.items, [prev, 0].concat(block));
+  } else {
+    if (r.end >= cfg.items.length) return;
+    const nr = mcGroupRange(cfg, r.end);
+    const block2 = cfg.items.splice(r.start, r.end - r.start);
+    Array.prototype.splice.apply(cfg.items, [nr.start - block2.length + (nr.end - nr.start), 0].concat(block2));
+  }
+  renderMenuCfg();
+}
+function mcOnDragMove(e){
+  if (!mcDrag) return;
+  mcDrag.el.style.top = (e.clientY - mcDrag.offsetY) + 'px';
+  const box = $('menuCfgList');
+  const rows = Array.prototype.filter.call(box.children, function(x){ return x !== mcDrag.el && x !== mcDrag.ph; });
+  let target = null;
+  for (let k = 0; k < rows.length; k++) {
+    const r = rows[k].getBoundingClientRect();
+    if (e.clientY < r.top + r.height / 2) { target = rows[k]; break; }
+  }
+  if (target) {
+    if (mcDrag.ph.nextElementSibling !== target) box.insertBefore(mcDrag.ph, target);
+  } else {
+    box.appendChild(mcDrag.ph);
+  }
+}
+function mcOnDragEnd(){
+  if (!mcDrag) return;
+  const el = mcDrag.el, ph = mcDrag.ph;
+  document.removeEventListener('pointermove', mcOnDragMove);
+  document.removeEventListener('pointerup', mcOnDragEnd);
+  document.removeEventListener('pointercancel', mcOnDragEnd);
+  ph.parentNode.insertBefore(el, ph);
+  ph.remove();
+  el.removeAttribute('style');
+  el.classList.remove('dragging');
+  mcDrag = null;
+  mcSyncOrderFromDom();
+  renderMenuCfg();
+}
+function mcSyncOrderFromDom(){
+  const cfg = state.menuCfg;
+  const byHid = {};
+  cfg.items.forEach(function(it){ if (it.kind === 'group') byHid[it.hid] = it; });
+  const out = [];
+  Array.prototype.forEach.call($('menuCfgList').children, function(el){
+    if (el.classList.contains('mc-hrow')) {
+      const h = byHid[el.getAttribute('data-hid')];
+      if (h) { h.name = el.querySelector('input').value; out.push(h); }
+    } else if (el.classList.contains('mc-mrow')) {
+      out.push({ kind: 'menu', id: el.getAttribute('data-id') });
+    }
+  });
+  cfg.items = out;
+}
+function addMenuGroup(){
+  const cfg = state.menuCfg;
+  if (!cfg) return;
+  cfg.items.push({ kind: 'group', hid: 'H' + Date.now(), name: 'グループ' });
+  renderMenuCfg();
+}
+async function saveMenuConfig(){
+  if (!state.menuCfg || state.saving) return;
+  setSaving(true, 'btnSaveMenuCfg', '権限を保存');
   try {
-    const data = await callApi('savePerms', { payload: JSON.stringify({ levels: levels }) });
-    state.permFeatures = data.features || state.permFeatures;
-    if (data.perms) { state.perms = data.perms; applyPermVisibility(); }
-    renderPerms();
+    const data = await callApi('saveMenuConfig', { payload: JSON.stringify({ config: state.menuCfg }) });
+    state.menuCfg = data.config || state.menuCfg;
+    if (data.perms) state.perms = data.perms;
+    await reloadData();
+    renderMenuCfg();
     showMsg('権限を保存しました。', true);
   } catch (e) { showMsg('権限の保存に失敗しました: ' + e.message); }
-  setSaving(false, 'btnSavePerms', '権限を保存');
+  setSaving(false, 'btnSaveMenuCfg', '権限を保存');
 }
 
 /***** 保存中の二重押し防止 *****/
@@ -830,8 +1040,8 @@ function renderEmpList(){
   box.innerHTML = view.map(function(v){
     const e = v.e, i = v.i;
     const badges = '<span class="badge type">' + esc(typeLabel(e.type)) + '</span>' +
-      ((e.roll === 'Admin' || e.roll === 'admin') ? '<span class="badge scope">Admin（全社管理）</span>' :
-        (e.roll === 'Manager' ? '<span class="badge scope">Manager（' + esc(e.belongStore || '管理店舗未設定') + '）</span>' : '')) +
+      (e.roll === '管理者' ? '<span class="badge scope">管理者（全店舗）</span>' :
+        ((e.roll === '店長' || e.roll === '副店長') ? '<span class="badge scope">' + esc(e.roll) + '（' + esc(e.belongStore || '管理店舗未設定') + '）</span>' : '')) +
       (e.lineId ? '<span class="badge line-ok">LINE登録済</span>' : '<span class="badge line-ng">LINE未登録</span>') +
       (e.terminationDate ? '<span class="badge retired">退職 ' + esc(e.terminationDate) + '</span>' : '');
     const sub = (e.storeName ? '店舗: ' + esc(e.storeName) + '　' : '') +
@@ -854,7 +1064,7 @@ function openEmpEdit(index){
   $('empFirstE').value = e ? e.firstE : '';
   $('empDispOrder').value = e && e.dispOrder !== '' ? e.dispOrder : '';
   $('empType').value = e && e.type ? e.type : '';
-  $('empRoll').value = e && e.roll ? (e.roll === 'admin' ? 'Admin' : e.roll) : '';
+  $('empRoll').value = e ? (e.roll || '') : '';
   fillBelongOptions(e ? (e.belongStore || '') : '');
   $('empBirthday').value = e ? e.birthday : '';
   $('empEmploymentDate').value = e ? e.employmentDate : '';
@@ -939,8 +1149,8 @@ async function saveEmp(){
     lineId: state.editLineId
   };
   if (!payload.familyJ) { showMsg('姓を入れてください。'); return; }
-  if (payload.roll === 'Manager' && !payload.belongStore) { showMsg('Manager には管理店舗を選んでください。'); return; }
-  if (payload.roll !== 'Manager') payload.belongStore = '';
+  if ((payload.roll === '店長' || payload.roll === '副店長') && !payload.belongStore) { showMsg('店長・副店長には管理店舗を選んでください。'); return; }
+  if (payload.roll !== '店長' && payload.roll !== '副店長') payload.belongStore = '';
   setSaving(true, 'btnSaveEmp', '保存する');
   try {
     await callApi('saveEmployee', { payload: JSON.stringify(payload) });
