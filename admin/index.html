@@ -51,7 +51,8 @@
   .menu-btn .d{display:block; font-size:13px; opacity:.92; margin-top:4px;}
   .menu-btn.green{background:var(--green);} .menu-btn.olive{background:var(--olive);}
   .menu-btn.blue{background:#2b6cb0;} .menu-btn.slate{background:#595959;} .menu-btn.wine{background:var(--wine);}
-  .menu-btn.purple{background:#7050a0;} .menu-btn.charcoal{background:#3a3a3a;}
+  .menu-btn.purple{background:#7050a0;}
+  .menu-btn.charcoal{background:#3a3a3a;}
   .badge.scope{background:#f3e8ee; color:var(--wine); border:1px solid var(--wine);}
   .btn-portal{background:#fff; border:1px solid var(--line); color:var(--muted); margin:0 0 12px;}
   .store-filter{display:flex; align-items:center; gap:8px; margin:0 0 12px;}
@@ -125,6 +126,15 @@
   .mc-grip{font-size:22px; color:var(--muted); cursor:grab; padding:4px 2px; touch-action:none; user-select:none; -webkit-user-select:none; line-height:1;}
   .mc-mrow.dragging{box-shadow:0 10px 28px rgba(0,0,0,.25); opacity:.97;}
   .mc-drop-ph{border:2px dashed var(--line); border-radius:12px; margin-bottom:10px; background:#f4f4ec;}
+  .mc-block{margin-bottom:10px;}
+  .mc-block .mc-mrow{margin-bottom:0;}
+  .mc-block.dragging{opacity:.97;}
+  .mc-block.dragging .mc-mrow{box-shadow:0 10px 28px rgba(0,0,0,.25);}
+  .mc-crow{display:flex; gap:8px; align-items:center; margin:6px 0 0 30px; border:1px dashed var(--line); border-radius:10px; padding:8px 10px; background:#f4f4ec;}
+  .mc-crow .mc-conn{color:var(--muted); font-size:15px; flex:none;}
+  .mc-crow .mc-clabel{flex:1; min-width:0; font-size:14px;}
+  .mc-crow .mc-csub{font-size:11px; color:var(--muted); display:block;}
+  .mc-crow select{flex:none; width:132px;}
   .hidden{display:none !important;}
   .blocked{text-align:center; padding:40px 20px;}
   .blocked .big{font-size:44px;}
@@ -171,7 +181,6 @@
 <header>
   <a class="logo" href="../portal/"><img src="../Logo三ツ目2nd完成透過.png" alt="Mitsume Coffee"></a>
   <div class="shop">MITSUME COFFEE</div>
-  <h1 onclick="showView('portal')" style="cursor:pointer" title="管理ポータルへ戻る">管理画面</h1>
 </header>
 
 <main>
@@ -346,7 +355,7 @@
       <div id="menuCfgList"><div class="loading">読み込み中…</div></div>
       <button class="btn btn-add" id="btnAddGroup" onclick="addMenuGroup()">＋ グループを追加</button>
       <button class="btn btn-save" id="btnSaveMenuCfg" onclick="saveMenuConfig()">権限を保存</button>
-      <p class="note">緑の見出しから次の見出しまでが、そのグループのメニューです。メニューは左の「≡」をつまんで引っ張ると動かせます（見出しを越えると所属グループが変わります）。グループの ↑↓ は、見出しと中のメニュー全部がひとかたまりで隣のグループと入れ替わります。グループを削除すると、中のメニューは上のグループに移ります。「非表示」は誰にも出さない設定で、権限設定だけは非表示にできません。管理者は常に全ての機能を使えます。</p>
+      <p class="note">緑の見出しから次の見出しまでが、そのグループのメニューです。メニューは左の「≡」をつまんで引っ張ると動かせます（見出しを越えると所属グループが変わります）。グループの ↑↓ は、見出しと中のメニュー全部がひとかたまりで隣のグループと入れ替わります。グループを削除すると、中のメニューは上のグループに移ります。「非表示」は誰にも出さない設定で、権限設定だけは非表示にできません。管理者は常に全ての機能を使えます。点線の行は、上のメニューの中に入った設定です。親のメニューと一緒に動き、「見せる人」だけ変更できます。</p>
     </section>
   </div>
 
@@ -794,7 +803,8 @@ function showView(view, fromPop){
 /***** 権限設定（メニュー設定。2026-12-07 作り直し） *****/
 const MC_COLORS = { green:{ name:'緑', hex:'#0A5A0B' }, olive:{ name:'オリーブ', hex:'#836312' }, blue:{ name:'青', hex:'#2b6cb0' }, slate:{ name:'スレート', hex:'#595959' }, wine:{ name:'ワイン', hex:'#6b2237' }, teal:{ name:'ティール', hex:'#0e7c86' }, purple:{ name:'紫', hex:'#7050a0' }, charcoal:{ name:'チャコール', hex:'#3a3a3a' } };
 const MC_ROLE_NAME = { 1:'一般', 2:'副店長', 3:'店長', 4:'管理者' };
-const MC_NO_BTN = { closing: true };
+const MC_NO_BTN = { closing: true, punchEdit: true };
+const MC_CSUB = { punchEdit: '本人の記録の修正・削除', closing: 'タイムカード照会の中の操作' };
 let mcDrag = null, mcOpenPal = null;
 
 async function loadMenuConfig(){
@@ -802,7 +812,8 @@ async function loadMenuConfig(){
     const data = await callApi('getMenuConfig');
     state.menuCfg = data.config;
     state.menuCfgOrig = {};
-    (data.menus || []).forEach(function(m){ state.menuCfgOrig[m.id] = m.orig; });
+    state.menuCfgParent = {};
+    (data.menus || []).forEach(function(m){ state.menuCfgOrig[m.id] = m.orig; if (m.parent) state.menuCfgParent[m.id] = m.parent; });
     renderMenuCfg();
   } catch (e) { showMsg('権限の読み込みに失敗しました: ' + e.message); }
 }
@@ -812,6 +823,15 @@ function mcGroupRange(cfg, i){
   return { start: i, end: end };
 }
 const MC_TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+function mcChildRowHtml(cfg, cid){
+  const cm = cfg.menus[cid];
+  const opts = [0,1,2,3,4].map(function(lv){
+    return '<option value="' + lv + '"' + (cm.min === lv ? ' selected' : '') + '>' + (lv === 0 ? '非表示' : lv === 4 ? '管理者のみ' : MC_ROLE_NAME[lv] + '以上') + '</option>';
+  }).join('');
+  return '<div class="mc-crow" data-cid="' + cid + '"><span class="mc-conn">└</span><div class="mc-clabel">' + esc(cm.name) + '<span class="mc-csub">' + esc(MC_CSUB[cid] || '') + '</span></div>' +
+    '<select class="mc-sel-min" data-mccmin="' + cid + '">' + opts + '</select></div>';
+}
 
 function renderMenuCfg(){
   const cfg = state.menuCfg;
@@ -827,6 +847,7 @@ function renderMenuCfg(){
         '<input type="text" data-mchname="' + i + '" value="' + esc(it.name) + '">' +
         '<button class="mc-hdel" data-mcact="gdel" data-i="' + i + '" title="グループを削除">' + MC_TRASH + '</button></div>';
     } else {
+      if (state.menuCfgParent && state.menuCfgParent[it.id]) return; // 子行は親のブロックの中で描く
       const m = cfg.menus[it.id];
       const opts = (it.id === 'perms' ? [1,2,3,4] : [0,1,2,3,4]).map(function(lv){
         return '<option value="' + lv + '"' + (m.min === lv ? ' selected' : '') + '>' + (lv === 0 ? '非表示' : lv === 4 ? '管理者のみ' : MC_ROLE_NAME[lv] + '以上') + '</option>';
@@ -840,12 +861,16 @@ function renderMenuCfg(){
         }).join('');
         palette = '<div class="mc-palette' + (mcOpenPal === it.id ? ' open' : '') + '">' + palItems + '</div>';
       }
-      html += '<div class="mc-mrow" data-id="' + it.id + '"><span class="mc-grip">≡</span><div class="mc-body">' +
+      let childHtml = '';
+      cfg.items.forEach(function(x){
+        if (x.kind === 'menu' && state.menuCfgParent && state.menuCfgParent[x.id] === it.id) childHtml += mcChildRowHtml(cfg, x.id);
+      });
+      html += '<div class="mc-block" data-id="' + it.id + '"><div class="mc-mrow"><span class="mc-grip">≡</span><div class="mc-body">' +
         '<div class="mc-orig"><b>' + esc(state.menuCfgOrig[it.id] || it.id) + '</b></div>' +
         '<input type="text" data-mcmname="' + it.id + '" value="' + esc(m.name) + '">' +
         '<div class="mc-row2"><select class="mc-sel-min" data-mcmmin="' + it.id + '">' + opts + '</select>' + colorBtn + '</div>' +
         palette +
-        '</div></div>';
+        '</div></div>' + childHtml + '</div>';
     }
   });
   box.innerHTML = html;
@@ -870,6 +895,9 @@ function bindMenuCfg(){
   document.querySelectorAll('[data-mcmmin]').forEach(function(sel){
     sel.addEventListener('change', function(){ cfg.menus[sel.getAttribute('data-mcmmin')].min = Number(sel.value); });
   });
+  document.querySelectorAll('[data-mccmin]').forEach(function(sel){
+    sel.addEventListener('change', function(){ cfg.menus[sel.getAttribute('data-mccmin')].min = Number(sel.value); });
+  });
   document.querySelectorAll('[data-mcpalbtn]').forEach(function(b){
     b.addEventListener('click', function(){
       const id = b.getAttribute('data-mcpalbtn');
@@ -884,9 +912,9 @@ function bindMenuCfg(){
       renderMenuCfg();
     });
   });
-  document.querySelectorAll('#menuCfgList .mc-mrow .mc-grip').forEach(function(g){
+  document.querySelectorAll('#menuCfgList .mc-block .mc-grip').forEach(function(g){
     g.addEventListener('pointerdown', function(e){
-      const el = g.closest('.mc-mrow');
+      const el = g.closest('.mc-block');
       const rect = el.getBoundingClientRect();
       const ph = document.createElement('div');
       ph.className = 'mc-drop-ph';
@@ -963,8 +991,9 @@ function mcSyncOrderFromDom(){
     if (el.classList.contains('mc-hrow')) {
       const h = byHid[el.getAttribute('data-hid')];
       if (h) { h.name = el.querySelector('input').value; out.push(h); }
-    } else if (el.classList.contains('mc-mrow')) {
+    } else if (el.classList.contains('mc-block')) {
       out.push({ kind: 'menu', id: el.getAttribute('data-id') });
+      el.querySelectorAll('.mc-crow').forEach(function(c){ out.push({ kind: 'menu', id: c.getAttribute('data-cid') }); });
     }
   });
   cfg.items = out;
