@@ -295,7 +295,7 @@ var ShopConfig = (function () {
   ];
 
   function escapeHtml(s) {
-    return String(s == null ? '').replace(/[&<>"']/g, function (c) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
