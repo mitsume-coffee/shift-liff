@@ -253,7 +253,7 @@ var ShopConfig = (function () {
   // メニューは固定ボタンではなく、管理API（サーバ側）の getPortal で
   // 「本人のレベル」と「機能権限の設定（グループ・名前・色・並び）」を取って描く。
   // 管理画面への入口ボタンは廃止し、管理系メニューは管理アプリへ画面指定（?view=）で直接開く。
-  // getPortal が失敗・タイムアウト（3秒）したら、従来のスタッフ系固定ボタン
+  // getPortal が失敗・タイムアウト（15秒）したら、従来のスタッフ系固定ボタン
   // （管理系なし）にフォールバックして業務を止めない。
   // 表示だけは端末キャッシュ（localStorage）とバトンの名前で即時に行う。
   const PORTAL_LIFF_ID = '2012734423-1btygsyk';
@@ -391,12 +391,12 @@ var ShopConfig = (function () {
   }
 
   // getPortal：本人のレベルと、見えるメニュー（グループ組み立て済み）を取る。
-  // 失敗・タイムアウト（3秒）は null を返し、呼び出し側がフォールバックする。
+  // 失敗・タイムアウト（15秒）は null を返し、呼び出し側がフォールバックする。
   function callGetPortal(idToken){
     return new Promise(function(resolve){
       const cb = 'cb_' + Math.random().toString(36).slice(2);
       const url = ADMIN_API_URL + '?api=1&action=getPortal&callback=' + cb + '&idToken=' + encodeURIComponent(idToken);
-      const timer = setTimeout(function(){ cleanup(); resolve(null); }, 3000);
+      const timer = setTimeout(function(){ cleanup(); resolve(null); }, 15000);
       function cleanup(){ delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
       window[cb] = function(res){ clearTimeout(timer); cleanup(); resolve(res && res.ok ? res.data : null); };
       const s = document.createElement('script');
@@ -559,14 +559,14 @@ var ShopConfig = (function () {
       document.documentElement.classList.remove('splash-on');
       renderFallback(); return;
     }
+    const idToken0 = liff.getIDToken() || '';
+    const profileP = liff.getProfile().catch(function(){ return null; });
+    const portalP = idToken0 ? callGetPortal(idToken0) : Promise.resolve(null);
     await passSplash();
     document.documentElement.classList.remove('splash-on');
     try { sessionStorage.setItem('portalMenuSeen', '1'); } catch (e) {}
     try {
-      const idToken = liff.getIDToken() || '';
-      // 名前取得とポータル情報取得は同時に走らせる（取得を名前待ちで遅らせない）
-      const profileP = liff.getProfile().catch(function(){ return null; });
-      const portalP = idToken ? callGetPortal(idToken) : Promise.resolve(null);
+      const idToken = idToken0;
       const profile = await profileP;
       const myName = (profile && profile.displayName) || (baton0 && baton0.name) || '';
       paintGreeting(myName);
