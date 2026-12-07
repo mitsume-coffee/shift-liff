@@ -388,6 +388,7 @@ function fillStoreSel(){
 async function refreshStatus(){
   state = await api('getStatus', { store: selStore });
   closedThrough = state.closedThrough || '';
+  editAllowed = state.editAllowed !== false;
   if (state.storeId) selStore = state.storeId;
   const baton = IdentityBaton.read();
   if (baton && baton.stores && baton.stores.length) {
@@ -528,6 +529,7 @@ document.querySelectorAll('[data-back]').forEach(function(b){
 /* 一覧 */
 let listMonth = '';
 let closedThrough = ''; // 締日（ここまでは締め済み。店長が管理画面で締める）
+let editAllowed = true; // 自分の記録の編集が許可されているか（サーバ判定。届かなければ可として扱う）
 let monthCache = {}; // 高速化 Phase 1：月一覧のキャッシュ（前後の月を先読みして切替を往復ゼロに）
 let monthFetching = {}; // 取得中の Promise（先読みと切替で同じ取得を使い回し、二重取得を防ぐ）
 function shiftYm(ym, delta){
@@ -576,6 +578,7 @@ async function loadList(ym){
 function renderList(data){
   listMonth = data.month;
   closedThrough = data.closedThrough || '';
+  if (typeof data.editAllowed === 'boolean') editAllowed = data.editAllowed;
   document.getElementById('listTitle').textContent = data.month.replace('-', '年') + '月の一覧';
   const tb = document.getElementById('listBody');
   tb.innerHTML = '';
@@ -597,6 +600,7 @@ function renderList(data){
     });
     tr.addEventListener('click', function(){
       if (isClosed) { showListMsg('この日は締め済みのため編集できません。店長に相談してください。', false); return; }
+      if (!editAllowed) { showListMsg('タイムカードの編集は許可されていません。管理者に相談してください。', false); return; }
       openEdit(d);
     });
     tb.appendChild(tr);
@@ -620,6 +624,7 @@ document.getElementById('btnNextMonth').addEventListener('click', function(){ sh
 
 /* 編集 */
 function openEdit(d){
+  if (!editAllowed) { showMsg('タイムカードの編集は許可されていません。管理者に相談してください。', false); return; }
   if (closedThrough && d.date <= closedThrough) { showMsg('この日は締め済みのため編集できません。店長に相談してください。', false); return; }
   editDate = d.date;
   editBack = document.getElementById('viewList').classList.contains('open') ? 'list' : 'punch';
