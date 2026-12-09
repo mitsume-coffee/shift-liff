@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141619" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="data:," />
+    <link rel="manifest" href='data:application/manifest+json,{"name":"PWA%E9%80%9A%E7%9F%A5%E3%83%90%E3%83%83%E3%82%B8%E3%83%86%E3%82%B9%E3%83%88","short_name":"%E3%83%90%E3%83%83%E3%82%B8%E3%83%86%E3%82%B9%E3%83%88","display":"standalone","start_url":".","scope":"."}' />
+    <title>PWA通知バッジテスト</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#f4f5f7;
+        --surface:#ffffff;
+        --surface-2:#eceef1;
+        --ink:#17191c;
+        --ink-2:#5b6068;
+        --ink-3:#8a9099;
+        --line:#dde0e5;
+        --blue:#0b5fff;
+        --blue-ink:#ffffff;
+        --red:#ff3b30;
+        --green:#1a9e4b;
+        --amber:#b77900;
+        --amber-bg:#fff3cf;
+        --green-bg:#dff5e6;
+        --red-bg:#ffe3e1;
+        --grey-bg:#eceef1;
+        --log-bg:#17191c;
+        --log-ink:#d7f0dd;
+        --radius:18px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#141619;
+          --surface:#1e2126;
+          --surface-2:#262a30;
+          --ink:#f2f3f5;
+          --ink-2:#aeb4bc;
+          --ink-3:#7d838c;
+          --line:#33383f;
+          --blue:#3b82ff;
+          --amber-bg:#3a2f0d;
+          --green-bg:#12351f;
+          --red-bg:#3d1714;
+          --grey-bg:#262a30;
+          --log-bg:#0c0d0f;
+        }
+      }
+      *{box-sizing:border-box}
+      html{-webkit-text-size-adjust:100%}
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Noto Sans JP", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+        line-height:1.6;
+        padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button{font:inherit; min-height:48px; cursor:pointer; -webkit-tap-highlight-color:transparent}
+      main{max-width:640px; margin:0 auto; padding:24px 18px 48px}
+
+      /* Lead */
+      .lead{padding:6px 2px 20px}
+      .lead h1{font-size:32px; line-height:1.25; font-weight:900; letter-spacing:-.02em; margin:0 0 10px}
+      .lead h1 .accent{color:var(--red)}
+      .lead p{margin:0; color:var(--ink-2); font-size:15px}
+
+      /* Standalone banner */
+      .banner{
+        display:none;
+        border-radius:14px;
+        padding:14px 16px;
+        font-size:14px;
+        margin-bottom:18px;
+        border:1px solid var(--line);
+      }
+      .banner.show{display:block}
+      .banner.warn{background:var(--amber-bg); color:var(--ink)}
+      .banner.ok{background:var(--green-bg); color:var(--ink)}
+      .banner strong{font-weight:700}
+      .banner p{margin:4px 0 0; color:var(--ink-2); font-size:13.5px}
+
+      /* Status */
+      .section-label{font-size:13px; font-weight:700; color:var(--ink-3); letter-spacing:.06em; margin:26px 2px 10px}
+      .status-list{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden}
+      .status-row{display:flex; align-items:center; gap:12px; padding:15px 16px}
+      .status-row + .status-row{border-top:1px solid var(--line)}
+      .dot{width:11px; height:11px; border-radius:50%; flex:none; background:var(--ink-3)}
+      .dot.ok{background:var(--green)}
+      .dot.ng{background:var(--red)}
+      .dot.mid{background:#f5a300}
+      .status-row .name{font-weight:700; font-size:15px}
+      .status-row .detail{margin-left:auto; text-align:right; font-family:"JetBrains Mono", ui-monospace, monospace; font-size:12.5px; color:var(--ink-2); word-break:break-all}
+      .status-note{font-size:12.5px; color:var(--ink-3); margin:8px 2px 0}
+
+      /* Steps */
+      .steps{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:6px 16px}
+      .steps ol{margin:0; padding:10px 0 10px 22px}
+      .steps li{padding:7px 0; font-size:14.5px}
+      .steps li::marker{font-weight:700; color:var(--blue)}
+      .steps li span{color:var(--ink-2); font-size:13.5px; display:block}
+
+      /* Preview */
+      .preview{display:flex; align-items:center; gap:18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:18px 16px}
+      .app-icon-wrap{position:relative; flex:none; width:76px; height:76px}
+      .app-icon{
+        width:76px; height:76px; border-radius:18px;
+        background:linear-gradient(145deg,#2b2f36,#101215);
+        display:flex; align-items:center; justify-content:center;
+      }
+      .app-icon svg{width:38px; height:38px}
+      .app-badge{
+        position:absolute; top:-8px; right:-10px;
+        min-width:28px; height:28px; padding:0 8px;
+        border-radius:999px; background:var(--red); color:#fff;
+        font-size:15px; font-weight:700; line-height:28px; text-align:center;
+        display:none; box-shadow:0 2px 8px rgba(0,0,0,.25);
+      }
+      .app-badge.show{display:block}
+      .preview .cap{font-size:14px}
+      .preview .cap strong{display:block; font-size:15px}
+      .preview .cap span{color:var(--ink-2); font-size:13px}
+
+      /* Actions */
+      .actions{display:grid; gap:12px}
+      .btn{
+        display:flex; align-items:center; gap:14px; text-align:left;
+        width:100%; padding:14px 16px; border-radius:16px;
+        border:1px solid var(--line); background:var(--surface); color:var(--ink);
+      }
+      .btn:active{transform:scale(.99)}
+      .btn .ic{width:44px; height:44px; border-radius:12px; flex:none; display:flex; align-items:center; justify-content:center; background:var(--surface-2)}
+      .btn .ic svg{width:22px; height:22px}
+      .btn .tx strong{display:block; font-size:16px; line-height:1.3}
+      .btn .tx span{font-size:13px; color:var(--ink-2)}
+      .btn.primary{background:var(--blue); border-color:var(--blue); color:var(--blue-ink)}
+      .btn.primary .ic{background:rgba(255,255,255,.18)}
+      .btn.primary .tx span{color:rgba(255,255,255,.85)}
+      .btn.danger .ic{background:var(--red-bg)}
+      .badge-nums{display:flex; gap:8px; flex-wrap:wrap; margin-top:2px}
+      .badge-nums button{
+        flex:1 1 52px; min-height:48px; border-radius:12px;
+        border:1px solid var(--line); background:var(--surface); color:var(--ink);
+        font-family:"JetBrains Mono", ui-monospace, monospace; font-weight:700; font-size:16px;
+      }
+      .badge-nums button:active{background:var(--surface-2)}
+      .nums-label{font-size:13px; color:var(--ink-2); margin:14px 2px 8px}
+
+      /* Log */
+      .log{background:var(--log-bg); color:var(--log-ink); border-radius:var(--radius); padding:14px 16px; font-family:"JetBrains Mono", ui-monospace, monospace; font-size:12.5px; line-height:1.7; min-height:96px; max-height:260px; overflow:auto; white-space:pre-wrap; word-break:break-word}
+      .log .empty{color:#7d838c}
+      .log-head{display:flex; align-items:center; justify-content:space-between; margin:26px 2px 10px}
+      .log-head .section-label{margin:0}
+      .clear-log{min-height:36px; padding:4px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); font-size:13px}
+
+      .foot{margin-top:22px; font-size:12.5px; color:var(--ink-3); padding:0 2px}
+      @media (min-width:560px){
+        .actions{grid-template-columns:1fr 1fr}
+        .actions .full{grid-column:1 / -1}
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="lead">
+        <h1>通知とバッジ、<br />ホーム画面で<span class="accent">出る？</span></h1>
+        <p>iPhoneのホーム画面に追加したPWAで、通知とアイコンの数字バッジが効くかを確かめるだけの使い捨てテストです。下のボタンを順に押して、ホーム画面に戻ってアイコンを見てください。</p>
+      </div>
+
+      <div class="banner" id="banner" role="status"></div>
+
+      <p class="section-label">いまの状態</p>
+      <div class="status-list">
+        <div class="status-row">
+          <span class="dot" id="dot-standalone"></span>
+          <span class="name">起動のしかた</span>
+          <span class="detail" id="val-standalone">確認中…</span>
+        </div>
+        <div class="status-row">
+          <span class="dot" id="dot-notif"></span>
+          <span class="name">通知の許可</span>
+          <span class="detail" id="val-notif">確認中…</span>
+        </div>
+        <div class="status-row">
+          <span class="dot" id="dot-badge"></span>
+          <span class="name">バッジ API</span>
+          <span class="detail" id="val-badge">確認中…</span>
+        </div>
+        <div class="status-row">
+          <span class="dot" id="dot-env"></span>
+          <span class="name">端末</span>
+          <span class="detail" id="val-env">確認中…</span>
+        </div>
+      </div>
+      <p class="status-note">iOSでは、通知を許可するまでバッジは表示されません。許可 → バッジの順で試すのが確実です。</p>
+
+      <p class="section-label">やり方</p>
+      <div class="steps">
+        <ol>
+          <li>iPhoneのSafariでこのページを開く<span>共有ボタン →「ホーム画面に追加」</span></li>
+          <li>ホーム画面のアイコンから起動する<span>ブラウザで開いたままでは通知は届きません</span></li>
+          <li>「通知を許可する」を押して、許可する<span>iOS 16.4以降が必要です</span></li>
+          <li>ボタンを押したらホームボタン／スワイプでホーム画面に戻り、アイコンを見る</li>
+        </ol>
+      </div>
+
+      <p class="section-label">ホーム画面ではこう見えるはず</p>
+      <div class="preview">
+        <div class="app-icon-wrap">
+          <div class="app-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </div>
+          <div class="app-badge" id="preview-badge">3</div>
+        </div>
+        <div class="cap">
+          <strong>アイコンの右上に赤い数字</strong>
+          <span>下のボタンでバッジを付けると、この見本にも同じ数字が出ます。実物のアイコンと見比べてください。</span>
+        </div>
+      </div>
+
+      <p class="section-label">テストする</p>
+      <div class="actions">
+        <button class="btn primary full" id="btn-permission" type="button">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="tx"><strong>1. 通知を許可する</strong><span>最初にこれ。許可ダイアログが出ます</span></span>
+        </button>
+
+        <button class="btn" id="btn-badge3" type="button">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#ff3b30" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2c.3-.5 1.2-1 2.3-1 1.4 0 2.4.8 2.4 2 0 1-.7 1.6-1.6 1.9 1 .2 1.9 1 1.9 2.1 0 1.4-1.2 2.3-2.7 2.3-1.2 0-2.1-.5-2.5-1.1" stroke-linejoin="round"/></svg></span>
+          <span class="tx"><strong>2. バッジ「3」を付ける</strong><span>setAppBadge(3) を実行</span></span>
+        </button>
+
+        <button class="btn" id="btn-notify" type="button">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+          <span class="tx"><strong>3. 通知を出す</strong><span>その場で1件、通知を表示</span></span>
+        </button>
+
+        <button class="btn" id="btn-notify-delay" type="button">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <span class="tx"><strong>通知を5秒後に出す</strong><span>押してすぐホーム画面に戻ると見やすい</span></span>
+        </button>
+
+        <button class="btn danger" id="btn-clear" type="button">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#ff3b30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
+          <span class="tx"><strong>4. バッジを消す</strong><span>clearAppBadge() を実行</span></span>
+        </button>
+      </div>
+
+      <p class="nums-label">バッジの数字を変えて試す</p>
+      <div class="badge-nums" id="badge-nums">
+        <button type="button" data-n="1">1</button>
+        <button type="button" data-n="3">3</button>
+        <button type="button" data-n="5">5</button>
+        <button type="button" data-n="12">12</button>
+        <button type="button" data-n="99">99</button>
+        <button type="button" data-n="0">消す</button>
+      </div>
+
+      <div class="log-head">
+        <p class="section-label">実行ログ</p>
+        <button class="clear-log" id="btn-clear-log" type="button">ログを消す</button>
+      </div>
+      <div class="log" id="log"><span class="empty">まだ何も実行していません。ボタンを押すと結果がここに出ます。</span></div>
+
+      <p class="foot">このテストは「端末側で通知とバッジが表示できるか」までです。アプリを閉じているときにサーバーから送る本物のプッシュ通知は、購読登録と送信サーバーが別途必要なので含んでいません。</p>
+    </main>
+
+    <script>
+      (function () {
+        var logEl = document.getElementById('log');
+        var previewBadge = document.getElementById('preview-badge');
+        var logStarted = false;
+
+        function timeNow() {
+          try {
+            return new Date().toLocaleTimeString('ja-JP', { hour12: false });
+          } catch (e) {
+            return new Date().toISOString().slice(11, 19);
+          }
+        }
+        function log(msg) {
+          if (!logStarted) { logEl.textContent = ''; logStarted = true; }
+          var line = document.createElement('div');
+          line.textContent = '[' + timeNow() + '] ' + msg;
+          logEl.appendChild(line);
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function isStandalone() {
+          var mq = false;
+          try { mq = window.matchMedia('(display-mode: standalone)').matches; } catch (e) {}
+          return mq || window.navigator.standalone === true;
+        }
+        function isIOS() {
+          var ua = navigator.userAgent || '';
+          return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        }
+        function badgeSupported() {
+          return 'setAppBadge' in navigator;
+        }
+
+        function setDot(id, cls) {
+          var el = document.getElementById(id);
+          el.className = 'dot' + (cls ? ' ' + cls : '');
+        }
+
+        function refreshStatus() {
+          var standalone = isStandalone();
+          setDot('dot-standalone', standalone ? 'ok' : 'mid');
+          document.getElementById('val-standalone').textContent =
+            standalone ? 'standalone（ホーム画面から起動）' : 'ブラウザ表示（未インストール）';
+
+          var banner = document.getElementById('banner');
+          if (standalone) {
+            banner.className = 'banner show ok';
+            banner.innerHTML = '<strong>ホーム画面から起動中。</strong><p>この状態なら通知とバッジのテストができます。</p>';
+          } else {
+            banner.className = 'banner show warn';
+            banner.innerHTML = '<strong>いまはブラウザ表示です。</strong><p>iPhoneでは、Safariの共有から「ホーム画面に追加」して、アイコンから起動しないと通知は許可されません。PCやAndroidでもバッジAPIの対応確認はできます。</p>';
+          }
+
+          if ('Notification' in window) {
+            var p = Notification.permission;
+            setDot('dot-notif', p === 'granted' ? 'ok' : (p === 'denied' ? 'ng' : 'mid'));
+            document.getElementById('val-notif').textContent =
+              p === 'granted' ? 'granted（許可済み）' : (p === 'denied' ? 'denied（拒否）' : 'default（未回答）');
+          } else {
+            setDot('dot-notif', 'ng');
+            document.getElementById('val-notif').textContent = 'Notification API なし';
+          }
+
+          if (badgeSupported()) {
+            setDot('dot-badge', 'ok');
+            document.getElementById('val-badge').textContent = 'setAppBadge あり';
+          } else {
+            setDot('dot-badge', 'ng');
+            document.getElementById('val-badge').textContent = 'setAppBadge なし';
+          }
+
+          setDot('dot-env', '');
+          var ua = navigator.userAgent || '';
+          var os = isIOS() ? 'iOS系' : (/Android/i.test(ua) ? 'Android' : (/Macintosh|Windows/i.test(ua) ? 'PC' : 'その他'));
+          document.getElementById('val-env').textContent = os;
+        }
+
+        function showPreviewBadge(n) {
+          if (n > 0) {
+            previewBadge.textContent = n > 99 ? '99+' : String(n);
+            previewBadge.classList.add('show');
+          } else {
+            previewBadge.classList.remove('show');
+          }
+        }
+
+        function setBadge(n) {
+          if (!badgeSupported()) {
+            log('✗ バッジ失敗: この環境には setAppBadge がありません（iOSはホーム画面から起動＋通知許可が必要）');
+            return Promise.resolve(false);
+          }
+          return navigator.setAppBadge(n).then(function () {
+            showPreviewBadge(n);
+            log('✓ バッジを ' + n + ' にしました → ホーム画面のアイコンを確認してください');
+            return true;
+          }).catch(function (err) {
+            log('✗ バッジ失敗: ' + (err && err.message ? err.message : err));
+            return false;
+          });
+        }
+
+        function clearBadge() {
+          if (!badgeSupported() || !('clearAppBadge' in navigator)) {
+            if (badgeSupported()) { return setBadge(0); }
+            log('✗ バッジ消去失敗: Badging API がありません');
+            return Promise.resolve(false);
+          }
+          return navigator.clearAppBadge().then(function () {
+            showPreviewBadge(0);
+            log('✓ バッジを消しました → ホーム画面のアイコンを確認してください');
+            return true;
+          }).catch(function (err) {
+            log('✗ バッジ消去失敗: ' + (err && err.message ? err.message : err));
+            return false;
+          });
+        }
+
+        function requestPermission() {
+          if (!('Notification' in window)) {
+            log('✗ 通知失敗: この環境には Notification API がありません');
+            return Promise.resolve('unsupported');
+          }
+          var done = function (result) {
+            log(result === 'granted' ? '✓ 通知が許可されました' :
+                result === 'denied' ? '✗ 通知が拒否されました（設定アプリから許可し直してください）' :
+                '… 通知許可は未回答です: ' + result);
+            refreshStatus();
+            return result;
+          };
+          try {
+            var p = Notification.requestPermission();
+            if (p && typeof p.then === 'function') { return p.then(done); }
+          } catch (e) {}
+          return new Promise(function (resolve) {
+            Notification.requestPermission(function (r) { resolve(done(r)); });
+          });
+        }
+
+        function fireNotification() {
+          var title = 'テスト通知です';
+          var options = { body: '届いたら通知テストは成功。ついでにバッジも付けておきました。', tag: 'pwa-badge-test' };
+          var shown = false;
+
+          function tryViaSW() {
+            if (!('serviceWorker' in navigator)) { return Promise.resolve(false); }
+            return navigator.serviceWorker.getRegistration().then(function (reg) {
+              if (reg && reg.showNotification) {
+                return reg.showNotification(title, options).then(function () { return true; });
+              }
+              return false;
+            }).catch(function () { return false; });
+          }
+
+          try {
+            var n = new Notification(title, options);
+            n.onclick = function () { log('通知がタップされました'); };
+            shown = true;
+            log('✓ 通知を表示しました');
+          } catch (e) {
+            log('… Notification直接表示が使えないため、Service Worker経由を試します');
+          }
+
+          var after = shown ? Promise.resolve(true) : tryViaSW().then(function (ok) {
+            if (ok) { log('✓ 通知を表示しました（Service Worker経由）'); }
+            else { log('✗ 通知を表示できませんでした: ホーム画面から起動しているか、許可済みかを確認してください'); }
+            return ok;
+          });
+
+          return after.then(function () {
+            if (badgeSupported()) { setBadge(3); }
+            refreshStatus();
+          });
+        }
+
+        function ensurePermissionThen(fn) {
+          if (!('Notification' in window)) { fn(); return; }
+          if (Notification.permission === 'granted') { fn(); return; }
+          if (Notification.permission === 'denied') {
+            log('✗ 通知が拒否されています。端末の設定で許可してから試してください');
+            fn();
+            return;
+          }
+          requestPermission().then(fn);
+        }
+
+        document.getElementById('btn-permission').addEventListener('click', function () {
+          log('通知許可をリクエストします…');
+          if (!isStandalone() && isIOS()) {
+            log('注意: ブラウザ表示のままでは、iOSでは許可ダイアログが出ないことがあります');
+          }
+          requestPermission();
+        });
+
+        document.getElementById('btn-badge3').addEventListener('click', function () { setBadge(3); });
+
+        document.getElementById('btn-clear').addEventListener('click', function () { clearBadge(); });
+
+        document.getElementById('btn-notify').addEventListener('click', function () {
+          ensurePermissionThen(fireNotification);
+        });
+
+        document.getElementById('btn-notify-delay').addEventListener('click', function () {
+          log('5秒後に通知します。今のうちにホーム画面へ戻ってください');
+          ensurePermissionThen(function () {
+            setTimeout(fireNotification, 5000);
+          });
+        });
+
+        document.getElementById('badge-nums').addEventListener('click', function (ev) {
+          var btn = ev.target.closest('button[data-n]');
+          if (!btn) { return; }
+          var n = parseInt(btn.getAttribute('data-n'), 10);
+          if (n === 0) { clearBadge(); } else { setBadge(n); }
+        });
+
+        document.getElementById('btn-clear-log').addEventListener('click', function () {
+          logEl.innerHTML = '<span class="empty">ログを消しました。</span>';
+          logStarted = false;
+        });
+
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) { refreshStatus(); }
+        });
+        try {
+          var mq = window.matchMedia('(display-mode: standalone)');
+          if (mq && mq.addEventListener) { mq.addEventListener('change', refreshStatus); }
+        } catch (e) {}
+
+        refreshStatus();
+        log('ページを読み込みました（起動: ' + (isStandalone() ? 'standalone' : 'ブラウザ') + ' / バッジAPI: ' + (badgeSupported() ? 'あり' : 'なし') + '）');
+      })();
+    </script>
+  </body>
+</html>
