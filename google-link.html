@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google連携コード発行 | カレンダーアプリ</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; line-height: 1.7; color: #222; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 20px; }
+  button { font-size: 16px; padding: 12px 20px; border: 0; border-radius: 8px;
+           background: #2f6df6; color: #fff; cursor: pointer; width: 100%; }
+  .code { font-size: 15px; word-break: break-all; background: #f2f2f2;
+          padding: 12px; border-radius: 8px; margin: 12px 0; }
+  .note { font-size: 13px; color: #666; }
+  .err { color: #c00; }
+</style>
+</head>
+<body>
+<main>
+  <h1>カレンダーアプリ Google連携</h1>
+  <div id="view-start">
+    <p>Googleカレンダーとの連携コードを発行します。下のボタンを押して、Googleでログインと許可をしてください。</p>
+    <button id="go">Googleで許可して連携コードを受け取る</button>
+    <p class="note">許可の範囲はカレンダーの読み取りだけです。発行される連携コードは約10分間だけ有効な使い捨てで、カレンダーアプリに貼り付けて使います。</p>
+  </div>
+  <div id="view-code" hidden>
+    <p>連携コードが発行されました。コピーして、カレンダーアプリの「連携コードを貼り付け」に貼ってください（約10分以内）。</p>
+    <div class="code" id="code-text"></div>
+    <button id="copy">コードをコピー</button>
+    <p class="note" id="copy-done"></p>
+  </div>
+  <div id="view-error" hidden>
+    <p class="err" id="error-text"></p>
+    <button id="retry">もう一度やり直す</button>
+  </div>
+</main>
+<script>
+  var CLIENT_ID = '433754574791-46b9ntp4tgq0dh8rtci0srfqn037ohi9.apps.googleusercontent.com';
+  var REDIRECT_URI = 'https://staff.giorno.co.jp/google-link.html';
+  var SCOPE = 'openid email https://www.googleapis.com/auth/calendar.readonly';
+
+  var params = new URLSearchParams(location.search);
+  var code = params.get('code');
+  var error = params.get('error');
+
+  if (code) {
+    document.getElementById('view-start').hidden = true;
+    document.getElementById('view-code').hidden = false;
+    document.getElementById('code-text').textContent = code;
+    document.getElementById('copy').addEventListener('click', function () {
+      navigator.clipboard.writeText(code).then(function () {
+        document.getElementById('copy-done').textContent = 'コピーしました。カレンダーアプリに戻って貼り付けてください。';
+      });
+    });
+  } else if (error) {
+    document.getElementById('view-start').hidden = true;
+    document.getElementById('view-error').hidden = false;
+    document.getElementById('error-text').textContent = 'Googleからエラーが返りました: ' + error;
+    document.getElementById('retry').addEventListener('click', function () {
+      location.href = REDIRECT_URI;
+    });
+  } else {
+    document.getElementById('go').addEventListener('click', function () {
+      var url = 'https://accounts.google.com/o/oauth2/v2/auth'
+        + '?client_id=' + encodeURIComponent(CLIENT_ID)
+        + '&redirect_uri=' + encodeURIComponent(REDIRECT_URI)
+        + '&response_type=code'
+        + '&scope=' + encodeURIComponent(SCOPE)
+        + '&access_type=offline'
+        + '&prompt=consent'
+        + '&include_granted_scopes=true';
+      location.href = url;
+    });
+  }
+</script>
+</body>
+</html>
