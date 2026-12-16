@@ -278,6 +278,10 @@
         <button type="button" id="tcNext" onclick="shiftTcMonth(1)">▶</button>
       </div>
       <div id="tcClosing" class="closing-bar"></div>
+      <div class="closing-bar">
+        <button type="button" class="tool-btn" id="tcCsvBtn" onclick="downloadFreewayCsv()">フリーウェイ用CSVをダウンロード</button>
+        <span class="note">この月の実勤務の集計を、フリーウェイ給与計算の取り込み形式（Shift-JIS）で出します。締めた月が対象です。</span>
+      </div>
       <div class="card hidden" id="tcEditCard">
         <div class="emp-name" id="tcEditTitle">タイムカード修正</div>
         <div class="two">
@@ -328,6 +332,20 @@
         <p class="note">地図をタップするか、ピンを動かすと緯度・経度が入ります（タイムカードのGPS判定の中心です）。</p>
         <label class="flabel">GPS判定半径（m）</label>
         <input type="number" id="setRadius" inputmode="numeric">
+        <div class="two">
+          <div><label class="flabel">給与支給月</label><select id="setPayMonth">
+            <option value="">未設定</option><option value="0">当月</option><option value="1">翌月</option>
+          </select></div>
+          <div><label class="flabel">給与支給日（0＝末日）</label><input type="number" id="setPayDay" inputmode="numeric" min="0" max="31" placeholder="例：25、末日は0"></div>
+        </div>
+        <p class="note">フリーウェイ用CSVの「給与支給日」に使います。フリーウェイ側の設定と同じ支給日にしてください（例：翌月25日払いなら「翌月」「25」）。</p>
+        <div class="two">
+          <div><label class="flabel">期間の標準日数（日）</label><input type="number" id="setPerDays" inputmode="numeric" min="1" max="366" placeholder="例：7"></div>
+          <div><label class="flabel">締切は開始の何日前</label><input type="number" id="setPerDeadlineDays" inputmode="numeric" min="0" max="60" placeholder="例：4"></div>
+        </div>
+        <label class="flabel">締切の時刻</label>
+        <input type="time" id="setPerDeadlineTime">
+        <p class="note">期間を追加する時の初期値です。開始日＝前期間の最終日の翌日、終了日＝開始日＋（標準日数−1）日、受付開始＝今、締切＝開始日の「何日前」の日の「時刻」になります。</p>
         <label class="flabel">特別休日（定休日以外のお休み。年末年始もここに入れます）</label>
         <div id="holidayList"></div>
         <button class="btn btn-add" type="button" onclick="addHoliday('')">＋ 特別休日を追加</button>
@@ -376,6 +394,14 @@
           <input type="text" id="empType" placeholder="例：FullTime / Parttime / Owner">
         </div>
       </div>
+      <label class="flabel">給与従業員番号（任意）</label>
+      <input type="text" id="empPayrollNo" inputmode="numeric" placeholder="フリーウェイ給与計算の従業員番号">
+      <p class="note">給与計算ソフト（フリーウェイ）側でその人に付けている従業員番号を入れてください。半角数字8桁まで。給与CSVの照合に使います（重複は保存できません）。</p>
+      <div class="two">
+        <div><label class="flabel">固定出勤日数（任意）</label><input type="number" id="empFixedDays" inputmode="numeric" placeholder="例：20"></div>
+        <div><label class="flabel">固定勤務時間（任意）</label><input type="number" id="empFixedHours" inputmode="decimal" placeholder="例：160"></div>
+      </div>
+      <p class="note">役員など毎月決まった日数・時間の人は、ここに入れた値が給与CSVに出ます（打刻実績より優先され、打刻が無い月でも出ます）。空欄なら打刻実績を使います。</p>
       <label class="flabel">ロール</label>
       <select id="empRoll">
         <option value="">一般</option>
@@ -1075,6 +1101,9 @@ function renderEmpList(){
       (e.terminationDate ? '<span class="badge retired">退職 ' + esc(e.terminationDate) + '</span>' : '');
     const sub = (e.storeName ? '店舗: ' + esc(e.storeName) + '　' : '') +
       (e.dispOrder !== '' ? '並び順 ' + e.dispOrder + '　' : '') +
+      (e.payrollNo ? '給与番号 ' + esc(e.payrollNo) + '　' : '') +
+      (((e.fixedDays !== '' && e.fixedDays !== undefined) || (e.fixedHours !== '' && e.fixedHours !== undefined))
+        ? '固定 ' + (e.fixedDays !== '' && e.fixedDays !== undefined ? e.fixedDays + '日' : '') + (e.fixedHours !== '' && e.fixedHours !== undefined ? '・' + e.fixedHours + '時間' : '') + '　' : '') +
       badges;
     return '<div class="card row-item" onclick="openEmpEdit(' + i + ')">' +
       '<div class="grow"><div class="emp-name">' + esc(e.familyJ + ' ' + e.firstJ) + '</div>' +
@@ -1093,6 +1122,9 @@ function openEmpEdit(index){
   $('empFirstE').value = e ? e.firstE : '';
   $('empDispOrder').value = e && e.dispOrder !== '' ? e.dispOrder : '';
   $('empType').value = e && e.type ? e.type : '';
+  $('empPayrollNo').value = e ? (e.payrollNo || '') : '';
+  $('empFixedDays').value = e && e.fixedDays !== '' && e.fixedDays !== undefined ? e.fixedDays : '';
+  $('empFixedHours').value = e && e.fixedHours !== '' && e.fixedHours !== undefined ? e.fixedHours : '';
   $('empRoll').value = e ? (e.roll || '') : '';
   fillBelongOptions(e ? (e.belongStore || '') : '');
   $('empBirthday').value = e ? e.birthday : '';
@@ -1171,6 +1203,9 @@ async function saveEmp(){
     familyE: $('empFamilyE').value.trim(), firstE: $('empFirstE').value.trim(),
     dispOrder: $('empDispOrder').value === '' ? '' : Number($('empDispOrder').value),
     type: $('empType').value,
+    payrollNo: $('empPayrollNo').value.trim(),
+    fixedDays: $('empFixedDays').value === '' ? '' : Number($('empFixedDays').value),
+    fixedHours: $('empFixedHours').value === '' ? '' : Number($('empFixedHours').value),
     roll: $('empRoll').value,
     belongStore: $('empBelong').value,
     birthday: $('empBirthday').value, employmentDate: $('empEmploymentDate').value,
@@ -1178,6 +1213,9 @@ async function saveEmp(){
     lineId: state.editLineId
   };
   if (!payload.familyJ) { showMsg('姓を入れてください。'); return; }
+  if (payload.payrollNo && !/^[0-9]{1,8}$/.test(payload.payrollNo)) { showMsg('給与従業員番号は半角数字8桁までで入れてください。'); return; }
+  if (payload.fixedDays !== '' && (!isFinite(payload.fixedDays) || payload.fixedDays < 0 || payload.fixedDays > 31 || Math.floor(payload.fixedDays) !== payload.fixedDays)) { showMsg('固定出勤日数は0〜31の整数で入れてください。'); return; }
+  if (payload.fixedHours !== '' && (!isFinite(payload.fixedHours) || payload.fixedHours < 0 || payload.fixedHours > 744)) { showMsg('固定勤務時間は0〜744の数値で入れてください。'); return; }
   if ((payload.roll === '店長' || payload.roll === '副店長') && !payload.belongStore) { showMsg('店長・副店長には管理店舗を選んでください。'); return; }
   if (payload.roll !== '店長' && payload.roll !== '副店長') payload.belongStore = '';
   setSaving(true, 'btnSaveEmp', '保存する');
@@ -1204,6 +1242,7 @@ function renderPeriodList(){
 }
 function toLocalInput(s){ return s ? s.replace(' ', 'T') : ''; }
 function fmtMD(v){ const p = String(v || '').split('-'); return p.length === 3 ? Number(p[1]) + '月' + Number(p[2]) + '日' : ''; }
+function addDaysStr_(iso, n){ const p = String(iso || '').split('-'); if (p.length !== 3) return ''; const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + n); const pad = function(x){ return ('0' + x).slice(-2); }; return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function syncSheetFromLabel(){
   const l = $('perLabel').value.trim();
   $('perSheetName').value = l ? '確定シフト_' + l : '';
@@ -1224,6 +1263,28 @@ function openPeriodEdit(index){
   $('perAcceptStart').value = p ? toLocalInput(p.acceptStart) : '';
   $('perAcceptEnd').value = p ? toLocalInput(p.acceptEnd) : '';
   $('perSheetName').value = p ? p.sheetName : '';
+  if (!p) {
+    // 期間追加のデフォルト値（2026-12-16 本人指示。設計 DESIGN-ADMIN.md「期間追加のデフォルト値」）
+    // 開始日＝その店舗の既存期間の最終日の翌日／終了日＝開始日＋(X-1)日／受付開始＝now／締切＝開始日のY日前のZ時
+    const st = (state.storeSettings && state.storeSettings[state.editPeriodStore]) || state.settings || {};
+    const X = parseInt(st['期間_標準日数'], 10) || 7;
+    const Yv = parseInt(st['期間_締切_開始前日数'], 10); const Y = isNaN(Yv) ? 4 : Yv;
+    const Z = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(st['期間_締切_時刻'] || '')) ? String(st['期間_締切_時刻']) : '20:00';
+    let lastEnd = '';
+    state.periods.forEach(function(q){
+      if (state.editPeriodStore && q.storeId && q.storeId !== state.editPeriodStore) return;
+      if (q.end && q.end > lastEnd) lastEnd = q.end;
+    });
+    if (lastEnd) {
+      const start = addDaysStr_(lastEnd, 1);
+      $('perStart').value = start;
+      $('perEnd').value = addDaysStr_(start, X - 1);
+      const now = new Date(); const pad = function(n){ return ('0' + n).slice(-2); };
+      $('perAcceptStart').value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+      $('perAcceptEnd').value = addDaysStr_(start, -Y) + 'T' + Z;
+      syncLabelFromDates();
+    }
+  }
   $('perDeleteZone').classList.toggle('hidden', !p);
   $('perConfirmBox').classList.remove('show');
   $('btnDelPer').classList.remove('hidden');
@@ -1634,6 +1695,11 @@ function fillStoreForm(s){
   $('setLat').value = s['店舗緯度'] || '';
   $('setLng').value = s['店舗経度'] || '';
   $('setRadius').value = s['GPS判定半径m'] || '';
+  $('setPayMonth').value = s['給与支給月'] || '';
+  $('setPayDay').value = s['給与支給日'] || '';
+  $('setPerDays').value = s['期間_標準日数'] || '';
+  $('setPerDeadlineDays').value = s['期間_締切_開始前日数'] || '';
+  $('setPerDeadlineTime').value = s['期間_締切_時刻'] || '';
   renderHolidays(s['特別休日'] || '');
   $('setFixed').textContent = '顧客ID: ' + (s['顧客ID'] || '') + ' / 店舗ID: ' + (s['店舗ID'] || '') +
     ' / スキーマ版数: ' + (s['スキーマ版数'] || '') + '（この3つは導入時の項目なので、この画面では変えません）';
@@ -1646,6 +1712,11 @@ async function saveSettings(){
     '店舗緯度': $('setLat').value.trim(),
     '店舗経度': $('setLng').value.trim(),
     'GPS判定半径m': $('setRadius').value.trim(),
+    '給与支給月': $('setPayMonth').value,
+    '給与支給日': $('setPayDay').value.trim(),
+    '期間_標準日数': $('setPerDays').value.trim(),
+    '期間_締切_開始前日数': $('setPerDeadlineDays').value.trim(),
+    '期間_締切_時刻': $('setPerDeadlineTime').value.trim(),
     '特別休日': collectHolidays()
   } };
   setSaving(true, 'btnSaveSettings', '設定を保存');
@@ -1873,6 +1944,36 @@ async function applyClosing(value){
     state.tcLoaded = false;
     loadTimecard();
   } catch (e) { showMsg('締めの変更に失敗しました: ' + e.message); }
+}
+async function downloadFreewayCsv(){
+  const btn = $('tcCsvBtn');
+  if (!state.tcMonth || btn.disabled) return;
+  if (!state.closingStoreId) { showMsg('店舗を選んでからダウンロードしてください。'); return; }
+  const end = monthEndOf_(state.tcMonth);
+  const closed = state.closedThrough && end <= state.closedThrough;
+  if (!closed && !confirm(state.tcMonth.replace('-', '年') + '月はまだ締められていません。\n数字が変わる可能性がありますが、このままCSVを出しますか？')) return;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>作成中…';
+  try {
+    const data = await callApi('getFreewayCsv', { payload: JSON.stringify({ month: state.tcMonth, storeId: state.closingStoreId, allowUnclosed: !closed }) });
+    const bin = atob(data.base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = data.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 10000);
+    showMsg('フリーウェイ用CSVを作りました（' + data.count + '名分、支給日 ' + data.payDate + '）。', true);
+  } catch (e) {
+    showMsg('CSVの作成に失敗しました: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'フリーウェイ用CSVをダウンロード';
+  }
 }
 let tcCurrentPeople = [];
 function renderTimecard(data){
