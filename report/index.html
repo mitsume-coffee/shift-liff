@@ -228,10 +228,15 @@ var ShopConfig = (function () {
   function applyBranding(cfg) {
     applyTheme(cfg.theme || 'green');
     if (!cfg.name || cfg.name === '三ツ目珈琲') return;
+    if (document.title) document.title = document.title.replace(/三ツ目珈琲|Mitsume Coffee/g, cfg.name);
+    var shops = document.querySelectorAll('.shop');
+    for (var s = 0; s < shops.length; s++) shops[s].textContent = cfg.name;
     var imgs = document.querySelectorAll('img');
     for (var i = 0; i < imgs.length; i++) {
       var alt = imgs[i].getAttribute('alt') || '';
-      if (alt.indexOf('三ツ目珈琲') < 0) continue;
+      var src = imgs[i].getAttribute('src') || '';
+      try { src = decodeURIComponent(src); } catch (e) { }
+      if (alt.indexOf('三ツ目珈琲') < 0 && alt.indexOf('Mitsume') < 0 && src.indexOf('三ツ目') < 0) continue;
       if (cfg.logo) {
         imgs[i].src = cfg.logo;
         imgs[i].setAttribute('alt', cfg.name);
