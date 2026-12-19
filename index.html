@@ -120,78 +120,24 @@
   </div>
 </footer>
 
-<!-- ===== 共通：本人情報の受け渡し（バトン） =====
-  仕様（2026-11-28 ユーザー決定）:
-  - 最初に入った画面が、名前・所属（登録店舗一覧／所属店）・管理者フラグを1回だけ取る。
-  - 各画面はその値を画面内に保持する。画面に表示しない項目も、この保持エリア（visible=false）に全部持つ。
-  - 画面を渡るときは sessionStorage 経由で次の画面へ受け渡す（②方式）。
-  - ポータルへ戻ってきたときは取り直さない（バトンがあればそのまま使う）。
-  - バトンが無い画面（直接開かれた等）は、その画面が自分で取ってバトンの起点になる。
-  - IDトークンとアクセス判定は受け渡さない（各画面・各GASが従来通り自分で確認する）。
--->
-<div id="identityHolder" style="display:none" aria-hidden="true">
-  <input type="hidden" id="idhName" value="">
-  <input type="hidden" id="idhStores" value="">
-  <input type="hidden" id="idhHomeStoreId" value="">
-  <input type="hidden" id="idhStoreId" value="">
-  <input type="hidden" id="idhAdmin" value="">
-  <input type="hidden" id="idhAllowed" value="">
-</div>
-<script>
-var IdentityBaton = (function () {
-  var KEY = 'tenchoIdentityV1';
-  function read() {
-    try {
-      var raw = sessionStorage.getItem(KEY);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      if (!o || typeof o !== 'object') return null;
-      if (!o.name && !(o.stores && o.stores.length)) return null;
-      return o;
-    } catch (e) { return null; }
-  }
-  function apply(o) {
-    if (!o) return;
-    function set(id, v) { var el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); }
-    set('idhName', o.name || '');
-    set('idhStores', (o.stores && o.stores.length) ? JSON.stringify(o.stores) : '');
-    set('idhHomeStoreId', o.homeStoreId || '');
-    set('idhStoreId', o.storeId || '');
-    set('idhAdmin', o.admin == null ? '' : String(!!o.admin));
-    set('idhAllowed', o.allowed == null ? '' : String(!!o.allowed));
-  }
-  function write(patch) {
-    var o = read() || {};
-    var k;
-    patch = patch || {};
-    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k]; }
-    if (o.stores && o.stores.length && !o.homeStoreId) {
-      var h = null;
-      for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
-      o.homeStoreId = (h || o.stores[0]).storeId || '';
-    }
-    if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
-    o.at = Date.now();
-    try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
-    apply(o);
-    return o;
-  }
-  function setStore(storeId) { if (storeId) write({ storeId: storeId }); }
-  return { read: read, write: write, apply: apply, setStore: setStore };
-})();
-</script>
-<!-- ===== 共通：店舗キーと店舗設定（中央レジストリ解決） =====
-  仕様（2026-12-06 汎用化 Step 1）:
-  - 店舗キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001-S001' の順で決める。
-  - 中央レジストリ https://staff.giorno.co.jp/shops.json から {店名, テーマ, ロゴ, GAS URL群} を取得する。
+<!-- ===== 共通：事業者キーと店舗設定（中央レジストリ解決） =====
+  仕様（2026-12-19 事業者マスター移行で事業者単位化。旧・店舗キー形式も互換で受ける）:
+  - 入口キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001' の順で決める。
+    形式は事業者キー 'M10001' か、店舗キー（ディープリンク）'M10001-S001'。
+  - 中央レジストリ https://staff.giorno.co.jp/shops.json から事業者エントリ
+    { GAS URL群（事業者に1セット）, 店舗一覧（店名・テーマ・ロゴ） } を取得する。
+  - 店舗が未指定のとき、表示用の店舗は一覧の先頭を使う（実際の着地＝デフォルト店は
+    GAS 側が本人の従業員マスターで解決する。表示と判定を混同しないこと）。
   - 取得できない場合は同梱の既定値（三ツ目珈琲）で動く（現行互換）。
-  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する（Chrome のテーマ選択と同じ考え方）。
-  - LIFF ID は全店共通（Giorno のチャネル）なので画面固定のまま。店の振り分けは ID トークンの送り先 GAS で行う。
-  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。店舗キー自体は合言葉ではない（推測されても悪さはできない）。
+  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する。
+  - LIFF ID は全事業者共通（Giorno のチャネル）なので画面固定のまま。
+    店の振り分けは ID トークンの送り先 GAS で行う。
+  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。キー自体は合言葉ではない。
 -->
 <script>
 var ShopConfig = (function () {
-  var DEFAULT_KEY = 'M10001-S001';
+  var DEFAULT_OP = 'M10001';
+  var DEFAULT_STORE = 'S001';
   var KEY_STORE = 'tenchoShopKeyV1';
   var REGISTRY_URL = 'https://staff.giorno.co.jp/shops.json';
   var THEMES = {
@@ -201,17 +147,24 @@ var ShopConfig = (function () {
     charcoal: { brand: '#3A3A3A', sub: '#8A8A8A', accent: '#FFED00' }
   };
   var FALLBACK = {
-    'M10001-S001': {
-      name: '三ツ目珈琲', theme: 'green', logo: '',
+    'M10001': {
       api: {
         shift: 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec',
         timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
         report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
         admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
         hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+      },
+      stores: {
+        'S001': { name: '三ツ目珈琲', theme: 'green', logo: '' }
       }
     }
   };
+  function parseKey(raw) {
+    var m = /^(M\d+)(?:-(S\d+))?$/.exec(String(raw || ''));
+    if (!m) return { op: DEFAULT_OP, store: null };
+    return { op: m[1], store: m[2] || null };
+  }
   function resolveKey() {
     try {
       var q = new URLSearchParams(location.search).get('shop');
@@ -219,10 +172,23 @@ var ShopConfig = (function () {
       var s = sessionStorage.getItem(KEY_STORE);
       if (s) return s;
     } catch (e) { }
-    return DEFAULT_KEY;
+    return DEFAULT_OP;
   }
-  var shopKey = resolveKey();
+  var rawKey = resolveKey();
+  var parsed = parseKey(rawKey);
   var current = null;
+  function buildCfg(reg) {
+    var op = (reg && reg.shops && reg.shops[parsed.op]) || FALLBACK[parsed.op] || FALLBACK[DEFAULT_OP];
+    var stores = op.stores || {};
+    var storeId = parsed.store;
+    if (!storeId || !stores[storeId]) storeId = Object.keys(stores)[0] || DEFAULT_STORE;
+    var st = stores[storeId] || {};
+    return {
+      key: rawKey, opKey: parsed.op, storeId: storeId,
+      name: st.name || '', theme: st.theme || 'green', logo: st.logo || '',
+      api: op.api || {}, stores: stores
+    };
+  }
   function applyTheme(name) {
     var t = THEMES[name] || THEMES.green;
     var root = document.documentElement.style;
@@ -254,12 +220,13 @@ var ShopConfig = (function () {
     }
   }
   function decorateLinks() {
-    if (shopKey === DEFAULT_KEY) return;
+    if (parsed.op === DEFAULT_OP && !parsed.store) return;
+    if (rawKey === DEFAULT_OP + '-' + DEFAULT_STORE) return;
     var as = document.querySelectorAll('a[href]');
     for (var i = 0; i < as.length; i++) {
       var href = as[i].getAttribute('href') || '';
       if (href.indexOf('https://liff.line.me/') === 0 || href.indexOf('/portal/') >= 0) {
-        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(shopKey));
+        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(rawKey));
       }
     }
   }
@@ -268,24 +235,34 @@ var ShopConfig = (function () {
     else fn();
   }
   var ready = Promise.race([fetch(REGISTRY_URL, { cache: 'no-cache' }), new Promise(function (res) { setTimeout(function () { res(null); }, 3000); })])
-    .then(function (r) { return r.json(); })
+    .then(function (r) { return r ? r.json() : null; })
     .then(function (reg) {
-      var cfg = (reg && reg.shops && reg.shops[shopKey]) || FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
-      current = cfg; current.key = shopKey;
-      onReady(function () { applyBranding(cfg); decorateLinks(); });
-      return cfg;
+      current = buildCfg(reg);
+      onReady(function () { applyBranding(current); decorateLinks(); });
+      return current;
     })
     .catch(function () {
-      var cfg = FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
-      current = cfg; current.key = shopKey;
-      onReady(function () { applyBranding(cfg); decorateLinks(); });
-      return cfg;
+      current = buildCfg(null);
+      onReady(function () { applyBranding(current); decorateLinks(); });
+      return current;
     });
   return {
-    key: shopKey,
+    key: rawKey,
+    opKey: parsed.op,
+    storeId: parsed.store,
     ready: ready,
     get: function () { return current; },
     apiFor: function (name) { return current && current.api ? (current.api[name] || '') : ''; },
+    setStore: function (storeId) {
+      if (!current || !current.stores[storeId]) return false;
+      var st = current.stores[storeId];
+      current.storeId = storeId;
+      current.name = st.name || '';
+      current.theme = st.theme || 'green';
+      current.logo = st.logo || '';
+      applyBranding(current);
+      return true;
+    },
     themes: THEMES
   };
 })();
