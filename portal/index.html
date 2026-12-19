@@ -196,10 +196,15 @@ var ShopConfig = (function () {
   function applyBranding(cfg) {
     applyTheme(cfg.theme || 'green');
     if (!cfg.name || cfg.name === '三ツ目珈琲') return;
+    if (document.title) document.title = document.title.replace(/三ツ目珈琲|Mitsume Coffee/g, cfg.name);
+    var shops = document.querySelectorAll('.shop');
+    for (var s = 0; s < shops.length; s++) shops[s].textContent = cfg.name;
     var imgs = document.querySelectorAll('img');
     for (var i = 0; i < imgs.length; i++) {
       var alt = imgs[i].getAttribute('alt') || '';
-      if (alt.indexOf('三ツ目珈琲') < 0) continue;
+      var src = imgs[i].getAttribute('src') || '';
+      try { src = decodeURIComponent(src); } catch (e) { }
+      if (alt.indexOf('三ツ目珈琲') < 0 && alt.indexOf('Mitsume') < 0 && src.indexOf('三ツ目') < 0) continue;
       if (cfg.logo) {
         imgs[i].src = cfg.logo;
         imgs[i].setAttribute('alt', cfg.name);
@@ -248,6 +253,7 @@ var ShopConfig = (function () {
   };
 })();
 </script>
+
 <script>
   // 開いた人の名前（LINEプロフィール）であいさつを表示する。
   // メニューは固定ボタンではなく、管理API（サーバ側）の getPortal で
@@ -374,7 +380,7 @@ var ShopConfig = (function () {
     var area = document.getElementById('menuArea');
     if (area) area.innerHTML = FALLBACK_MENUS.map(menuAnchor).join('');
     decorateMenuLinks();
-  }
+                      }
   // 管理者判定の端末キャッシュ（localStorage、2026-12-01 本人決定）：
   // あいさつの名前を即時に出すために使う（管理ボタン自体は廃止）。
   // 判定の正はサーバ側（各画面・各GAS）なので、先に名前を出しても安全面は崩れない。
@@ -463,6 +469,7 @@ var ShopConfig = (function () {
       document.body.appendChild(d);
     }
   }
+
   // 下の階層に残っていたスプラッシュが再び見えたとき（例: タイムカードを
   // ✖️で閉じたら残っていたスプラッシュが表示される）への対応。
   // スプラッシュ表示から時間が経っていれば、ボタンをすぐ出す。
@@ -555,7 +562,7 @@ var ShopConfig = (function () {
           location.replace('https://liff.line.me/' + PORTAL_LIFF_ID + '?retry=1');
         }, wait);
         return;
-      }
+        }
       document.documentElement.classList.remove('splash-on');
       renderFallback(); return;
     }
