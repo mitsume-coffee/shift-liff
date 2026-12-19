@@ -968,6 +968,7 @@ function bindMenuCfg(){
 }
 function mcMoveGroup(i, dir){
   const cfg = state.menuCfg;
+  const r = mcGroupRange(cfg, i);  
   if (dir < 0) {
     let prev = -1;
     for (let k = i - 1; k >= 0; k--) { if (cfg.items[k].kind === 'group') { prev = k; break; } }
