@@ -368,12 +368,12 @@
       </div>
     </section>
 
-    <!-- 権限設定 -->
+    <!-- メニュー設定 -->
     <section id="secPerms" class="hidden">
       <div id="menuCfgList"><div class="loading">読み込み中…</div></div>
       <button class="btn btn-add" id="btnAddGroup" onclick="addMenuGroup()">＋ グループを追加</button>
       <button class="btn btn-save" id="btnSaveMenuCfg" onclick="saveMenuConfig()">権限を保存</button>
-      <p class="note">緑の見出しから次の見出しまでが、そのグループのメニューです。メニューは左の「≡」をつまんで引っ張ると動かせます（見出しを越えると所属グループが変わります）。グループの ↑↓ は、見出しと中のメニュー全部がひとかたまりで隣のグループと入れ替わります。グループを削除すると、中のメニューは上のグループに移ります。「非表示」は誰にも出さない設定で、権限設定だけは非表示にできません。管理者は常に全ての機能を使えます。点線の行は、上のメニューの中に入った設定です。親のメニューと一緒に動き、「見せる人」だけ変更できます。</p>
+      <p class="note">緑の見出しから次の見出しまでが、そのグループのメニューです。メニューは左の「≡」をつまんで引っ張ると動かせます（見出しを越えると所属グループが変わります）。グループの ↑↓ は、見出しと中のメニュー全部がひとかたまりで隣のグループと入れ替わります。グループを削除すると、中のメニューは上のグループに移ります。「非表示」は誰にも出さない設定で、メニュー設定だけは非表示にできません。管理者は常に全ての機能を使えます。点線の行は、上のメニューの中に入った設定です。親のメニューと一緒に動き、「見せる人」だけ変更できます。</p>
     </section>
   </div>
 
@@ -409,9 +409,9 @@
         <option value="店長">店長</option>
         <option value="管理者">管理者</option>
       </select>
-      <label class="flabel">管理店舗（副店長・店長のとき必須）</label>
+      <label class="flabel">デフォルト店舗</label>
       <select id="empBelong"></select>
-      <p class="note">管理者は全店舗が対象（管理店舗はブランク）。副店長・店長は担当する店舗を必ず選んでください。一般はブランクでOKです。管理者がいなくなる変更（最後の管理者の格下げ・退職）は保存できません。</p>
+      <p class="note">基本役職が効く店です（入口ではこの店に着地します）。他の店での役職は店舗権限マスターで付けます。管理者は全店舗が対象です。管理者がいなくなる変更（最後の管理者の格下げ・退職）は保存できません。</p>
       <label class="flabel">誕生日（任意）</label>
       <input type="date" id="empBirthday">
       <div class="two">
@@ -464,78 +464,24 @@
   </div>
 </main>
 
-<!-- ===== 共通：本人情報の受け渡し（バトン） =====
-  仕様（2026-11-28 ユーザー決定）:
-  - 最初に入った画面が、名前・所属（登録店舗一覧／所属店）・管理者フラグを1回だけ取る。
-  - 各画面はその値を画面内に保持する。画面に表示しない項目も、この保持エリア（visible=false）に全部持つ。
-  - 画面を渡るときは sessionStorage 経由で次の画面へ受け渡す（②方式）。
-  - ポータルへ戻ってきたときは取り直さない（バトンがあればそのまま使う）。
-  - バトンが無い画面（直接開かれた等）は、その画面が自分で取ってバトンの起点になる。
-  - IDトークンとアクセス判定は受け渡さない（各画面・各GASが従来通り自分で確認する）。
--->
-<div id="identityHolder" style="display:none" aria-hidden="true">
-  <input type="hidden" id="idhName" value="">
-  <input type="hidden" id="idhStores" value="">
-  <input type="hidden" id="idhHomeStoreId" value="">
-  <input type="hidden" id="idhStoreId" value="">
-  <input type="hidden" id="idhAdmin" value="">
-  <input type="hidden" id="idhAllowed" value="">
-</div>
-<script>
-var IdentityBaton = (function () {
-  var KEY = 'tenchoIdentityV1';
-  function read() {
-    try {
-      var raw = sessionStorage.getItem(KEY);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      if (!o || typeof o !== 'object') return null;
-      if (!o.name && !(o.stores && o.stores.length)) return null;
-      return o;
-    } catch (e) { return null; }
-  }
-  function apply(o) {
-    if (!o) return;
-    function set(id, v) { var el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); }
-    set('idhName', o.name || '');
-    set('idhStores', (o.stores && o.stores.length) ? JSON.stringify(o.stores) : '');
-    set('idhHomeStoreId', o.homeStoreId || '');
-    set('idhStoreId', o.storeId || '');
-    set('idhAdmin', o.admin == null ? '' : String(!!o.admin));
-    set('idhAllowed', o.allowed == null ? '' : String(!!o.allowed));
-  }
-  function write(patch) {
-    var o = read() || {};
-    var k;
-    patch = patch || {};
-    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k]; }
-    if (o.stores && o.stores.length && !o.homeStoreId) {
-      var h = null;
-      for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
-      o.homeStoreId = (h || o.stores[0]).storeId || '';
-    }
-    if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
-    o.at = Date.now();
-    try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
-    apply(o);
-    return o;
-  }
-  function setStore(storeId) { if (storeId) write({ storeId: storeId }); }
-  return { read: read, write: write, apply: apply, setStore: setStore };
-})();
-</script>
-<!-- ===== 共通：店舗キーと店舗設定（中央レジストリ解決） =====
-  仕様（2026-12-06 汎用化 Step 1）:
-  - 店舗キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001-S001' の順で決める。
-  - 中央レジストリ https://staff.giorno.co.jp/shops.json から {店名, テーマ, ロゴ, GAS URL群} を取得する。
+<!-- ===== 共通：事業者キーと店舗設定（中央レジストリ解決） =====
+  仕様（2026-12-19 事業者マスター移行で事業者単位化。旧・店舗キー形式も互換で受ける）:
+  - 入口キーは URL の ?shop= → sessionStorage(tenchoShopKeyV1) → 既定 'M10001' の順で決める。
+    形式は事業者キー 'M10001' か、店舗キー（ディープリンク）'M10001-S001'。
+  - 中央レジストリ https://staff.giorno.co.jp/shops.json から事業者エントリ
+    { GAS URL群（事業者に1セット）, 店舗一覧（店名・テーマ・ロゴ） } を取得する。
+  - 店舗が未指定のとき、表示用の店舗は一覧の先頭を使う（実際の着地＝デフォルト店は
+    GAS 側が本人の従業員マスターで解決する。表示と判定を混同しないこと）。
   - 取得できない場合は同梱の既定値（三ツ目珈琲）で動く（現行互換）。
-  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する（Chrome のテーマ選択と同じ考え方）。
-  - LIFF ID は全店共通（Giorno のチャネル）なので画面固定のまま。店の振り分けは ID トークンの送り先 GAS で行う。
-  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。店舗キー自体は合言葉ではない（推測されても悪さはできない）。
+  - テーマは CSS 変数 --brand / --brand-sub / --brand-accent を差し替えて適用する。
+  - LIFF ID は全事業者共通（Giorno のチャネル）なので画面固定のまま。
+    店の振り分けは ID トークンの送り先 GAS で行う。
+  - 認証は従来通り各 GAS の LINE トークン検証＋アクセスゲートが担う。キー自体は合言葉ではない。
 -->
 <script>
 var ShopConfig = (function () {
-  var DEFAULT_KEY = 'M10001-S001';
+  var DEFAULT_OP = 'M10001';
+  var DEFAULT_STORE = 'S001';
   var KEY_STORE = 'tenchoShopKeyV1';
   var REGISTRY_URL = 'https://staff.giorno.co.jp/shops.json';
   var THEMES = {
@@ -545,17 +491,24 @@ var ShopConfig = (function () {
     charcoal: { brand: '#3A3A3A', sub: '#8A8A8A', accent: '#FFED00' }
   };
   var FALLBACK = {
-    'M10001-S001': {
-      name: '三ツ目珈琲', theme: 'green', logo: '',
+    'M10001': {
       api: {
         shift: 'https://script.google.com/macros/s/AKfycbzTxGUDPTMolQJ1IA4zhnUDvGxKIcROgPqXP9WjBGQwVHLkoJEe0nP3L6sTW0SSHD4y/exec',
         timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
         report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
         admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
         hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+      },
+      stores: {
+        'S001': { name: '三ツ目珈琲', theme: 'green', logo: '' }
       }
     }
   };
+  function parseKey(raw) {
+    var m = /^(M\d+)(?:-(S\d+))?$/.exec(String(raw || ''));
+    if (!m) return { op: DEFAULT_OP, store: null };
+    return { op: m[1], store: m[2] || null };
+  }
   function resolveKey() {
     try {
       var q = new URLSearchParams(location.search).get('shop');
@@ -563,10 +516,23 @@ var ShopConfig = (function () {
       var s = sessionStorage.getItem(KEY_STORE);
       if (s) return s;
     } catch (e) { }
-    return DEFAULT_KEY;
+    return DEFAULT_OP;
   }
-  var shopKey = resolveKey();
+  var rawKey = resolveKey();
+  var parsed = parseKey(rawKey);
   var current = null;
+  function buildCfg(reg) {
+    var op = (reg && reg.shops && reg.shops[parsed.op]) || FALLBACK[parsed.op] || FALLBACK[DEFAULT_OP];
+    var stores = op.stores || {};
+    var storeId = parsed.store;
+    if (!storeId || !stores[storeId]) storeId = Object.keys(stores)[0] || DEFAULT_STORE;
+    var st = stores[storeId] || {};
+    return {
+      key: rawKey, opKey: parsed.op, storeId: storeId,
+      name: st.name || '', theme: st.theme || 'green', logo: st.logo || '',
+      api: op.api || {}, stores: stores
+    };
+  }
   function applyTheme(name) {
     var t = THEMES[name] || THEMES.green;
     var root = document.documentElement.style;
@@ -598,12 +564,13 @@ var ShopConfig = (function () {
     }
   }
   function decorateLinks() {
-    if (shopKey === DEFAULT_KEY) return;
+    if (parsed.op === DEFAULT_OP && !parsed.store) return;
+    if (rawKey === DEFAULT_OP + '-' + DEFAULT_STORE) return;
     var as = document.querySelectorAll('a[href]');
     for (var i = 0; i < as.length; i++) {
       var href = as[i].getAttribute('href') || '';
       if (href.indexOf('https://liff.line.me/') === 0 || href.indexOf('/portal/') >= 0) {
-        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(shopKey));
+        if (href.indexOf('shop=') < 0) as[i].setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'shop=' + encodeURIComponent(rawKey));
       }
     }
   }
@@ -612,24 +579,34 @@ var ShopConfig = (function () {
     else fn();
   }
   var ready = Promise.race([fetch(REGISTRY_URL, { cache: 'no-cache' }), new Promise(function (res) { setTimeout(function () { res(null); }, 3000); })])
-    .then(function (r) { return r.json(); })
+    .then(function (r) { return r ? r.json() : null; })
     .then(function (reg) {
-      var cfg = (reg && reg.shops && reg.shops[shopKey]) || FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
-      current = cfg; current.key = shopKey;
-      onReady(function () { applyBranding(cfg); decorateLinks(); });
-      return cfg;
+      current = buildCfg(reg);
+      onReady(function () { applyBranding(current); decorateLinks(); });
+      return current;
     })
     .catch(function () {
-      var cfg = FALLBACK[shopKey] || FALLBACK[DEFAULT_KEY];
-      current = cfg; current.key = shopKey;
-      onReady(function () { applyBranding(cfg); decorateLinks(); });
-      return cfg;
+      current = buildCfg(null);
+      onReady(function () { applyBranding(current); decorateLinks(); });
+      return current;
     });
   return {
-    key: shopKey,
+    key: rawKey,
+    opKey: parsed.op,
+    storeId: parsed.store,
     ready: ready,
     get: function () { return current; },
     apiFor: function (name) { return current && current.api ? (current.api[name] || '') : ''; },
+    setStore: function (storeId) {
+      if (!current || !current.stores[storeId]) return false;
+      var st = current.stores[storeId];
+      current.storeId = storeId;
+      current.name = st.name || '';
+      current.theme = st.theme || 'green';
+      current.logo = st.logo || '';
+      applyBranding(current);
+      return true;
+    },
     themes: THEMES
   };
 })();
@@ -774,14 +751,14 @@ async function reloadData(){
 const VIEW_FEATURE = { timecard:'timecard', reports:'reports', emp:'emp', period:'period', store:'store', shift:'shift' };
 function viewAllowed(view){
   if (view === 'portal') return true;
-  if (view === 'perms') return state.perms['perms'] !== false; // 権限設定は設定に従う（管理者は常時可）
+  if (view === 'perms') return state.perms['perms'] !== false; // メニュー設定は設定に従う（管理者は常時可）
   const f = VIEW_FEATURE[view];
   if (!f) return true;
   return state.perms[f] !== false;
 }
 /* メニューは設定（並び・名前・色・グループ）から生成する（2026-12-07） */
 const MENU_VIEW = { timecard:'timecard', reports:'reports', emp:'emp', period:'period', store:'store', shift:'shift', perms:'perms' };
-const MENU_DESC = { timecard:'全員分の打刻を見る', reports:'報告の一覧と対応状況を見る', emp:'従業員マスターの追加・編集（ロール・管理店舗）', period:'シフト募集の期間（期間マスター）', store:'顧客・店舗ごとの設定、店舗の追加', shift:'提出から案を作って、直して確定する', perms:'メニューの並び・名前・色と、開ける人を設定' };
+const MENU_DESC = { timecard:'全員分の打刻を見る', reports:'報告の一覧と対応状況を見る', emp:'従業員マスターの追加・編集（基本役職・デフォルト店舗）', period:'シフト募集の期間（期間マスター）', store:'顧客・店舗ごとの設定、店舗の追加', shift:'提出から案を作って、直して確定する', perms:'メニューの並び・名前・色と、開ける人を設定' };
 function renderMenu(){
   const box = $('menuList');
   if (!box) return;
@@ -831,7 +808,7 @@ function showView(view, fromPop){
   window.scrollTo(0, 0);
 }
 
-/***** 権限設定（メニュー設定。2026-12-07 作り直し） *****/
+/***** メニュー設定（2026-12-07 作り直し） *****/
 const MC_COLORS = { green:{ name:'緑', hex:'#0A5A0B' }, olive:{ name:'オリーブ', hex:'#836312' }, blue:{ name:'青', hex:'#2b6cb0' }, slate:{ name:'スレート', hex:'#595959' }, wine:{ name:'ワイン', hex:'#6b2237' }, teal:{ name:'ティール', hex:'#0e7c86' }, purple:{ name:'紫', hex:'#7050a0' }, charcoal:{ name:'チャコール', hex:'#3a3a3a' } };
 const MC_ROLE_NAME = { 1:'一般', 2:'副店長', 3:'店長', 4:'管理者' };
 const MC_NO_BTN = { closing: true, punchEdit: true };
@@ -968,7 +945,7 @@ function bindMenuCfg(){
 }
 function mcMoveGroup(i, dir){
   const cfg = state.menuCfg;
-  const r = mcGroupRange(cfg, i);  
+  const r = mcGroupRange(cfg, i);
   if (dir < 0) {
     let prev = -1;
     for (let k = i - 1; k >= 0; k--) { if (cfg.items[k].kind === 'group') { prev = k; break; } }
@@ -1101,7 +1078,7 @@ function renderEmpList(){
     const e = v.e, i = v.i;
     const badges = '<span class="badge type">' + esc(typeLabel(e.type)) + '</span>' +
       (e.roll === '管理者' ? '<span class="badge scope">管理者（全店舗）</span>' :
-        ((e.roll === '店長' || e.roll === '副店長') ? '<span class="badge scope">' + esc(e.roll) + '（' + esc(e.belongStore || '管理店舗未設定') + '）</span>' : '')) +
+        ((e.roll === '店長' || e.roll === '副店長') ? '<span class="badge scope">' + esc(e.roll) + '（' + esc(e.defaultStore || e.belongStore || 'デフォルト店舗未設定') + '）</span>' : '')) +
       (e.lineId ? '<span class="badge line-ok">LINE登録済</span>' : '<span class="badge line-ng">LINE未登録</span>') +
       (e.terminationDate ? '<span class="badge retired">退職 ' + esc(e.terminationDate) + '</span>' : '');
     const sub = (e.storeName ? '店舗: ' + esc(e.storeName) + '　' : '') +
@@ -1131,7 +1108,7 @@ function openEmpEdit(index){
   $('empFixedDays').value = e && e.fixedDays !== '' && e.fixedDays !== undefined ? e.fixedDays : '';
   $('empFixedHours').value = e && e.fixedHours !== '' && e.fixedHours !== undefined ? e.fixedHours : '';
   $('empRoll').value = e ? (e.roll || '') : '';
-  fillBelongOptions(e ? (e.belongStore || '') : '');
+  fillBelongOptions(e ? (e.defaultStore || e.belongStore || '') : '');
   $('empBirthday').value = e ? e.birthday : '';
   $('empEmploymentDate').value = e ? e.employmentDate : '';
   $('empTerminationDate').value = e ? e.terminationDate : '';
@@ -1212,7 +1189,7 @@ async function saveEmp(){
     fixedDays: $('empFixedDays').value === '' ? '' : Number($('empFixedDays').value),
     fixedHours: $('empFixedHours').value === '' ? '' : Number($('empFixedHours').value),
     roll: $('empRoll').value,
-    belongStore: $('empBelong').value,
+    defaultStore: $('empBelong').value,
     birthday: $('empBirthday').value, employmentDate: $('empEmploymentDate').value,
     terminationDate: $('empTerminationDate').value,
     lineId: state.editLineId
@@ -1221,8 +1198,7 @@ async function saveEmp(){
   if (payload.payrollNo && !/^[0-9]{1,8}$/.test(payload.payrollNo)) { showMsg('給与従業員番号は半角数字8桁までで入れてください。'); return; }
   if (payload.fixedDays !== '' && (!isFinite(payload.fixedDays) || payload.fixedDays < 0 || payload.fixedDays > 31 || Math.floor(payload.fixedDays) !== payload.fixedDays)) { showMsg('固定出勤日数は0〜31の整数で入れてください。'); return; }
   if (payload.fixedHours !== '' && (!isFinite(payload.fixedHours) || payload.fixedHours < 0 || payload.fixedHours > 744)) { showMsg('固定勤務時間は0〜744の数値で入れてください。'); return; }
-  if ((payload.roll === '店長' || payload.roll === '副店長') && !payload.belongStore) { showMsg('店長・副店長には管理店舗を選んでください。'); return; }
-  if (payload.roll !== '店長' && payload.roll !== '副店長') payload.belongStore = '';
+  if (!payload.defaultStore) payload.defaultStore = state.homeStoreId || 'S001';
   setSaving(true, 'btnSaveEmp', '保存する');
   try {
     await callApi('saveEmployee', { payload: JSON.stringify(payload) });
@@ -1345,7 +1321,7 @@ async function doDeletePer(){
 
 /***** 店舗管理 *****/
 function renderStoreHome(){
-  $('storeCustomer').innerHTML = '<div class="emp-name">' + esc(state.customerName || '（顧客名未設定）') + '</div>' +
+  $('storeCustomer').innerHTML = '<div class="emp-name">' + esc(state.customerName || '（事業者名未設定）') + '</div>' +
     '<div class="emp-sub">顧客ID: ' + esc(state.customerId || '') + '　／　あなたは' + esc(state.myScope === 'all' ? '全社管理' : '店舗管理者') + '</div>';
   renderStoreGroups();
   $('addStoreCard').classList.toggle('hidden', state.myScope !== 'all');
