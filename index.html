@@ -168,6 +168,8 @@ var IdentityBaton = (function () {
     if (o.stores && o.stores.length && !o.homeStoreId) {
       var h = null;
       for (var i = 0; i < o.stores.length; i++) { if (o.stores[i].home) { h = o.stores[i]; break; } }
+      o.homeStoreId = (h || o.stores[0]).storeId || '';
+    }
     if (!o.storeId && o.homeStoreId) o.storeId = o.homeStoreId;
     o.at = Date.now();
     try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
