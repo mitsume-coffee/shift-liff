@@ -176,7 +176,7 @@ var ShopConfig = (function () {
         timecard: 'https://script.google.com/macros/s/AKfycbwfi7HB_aq0yTKIQyCEofiDXIB3xRxnXC3dCzOO6_iWmdypGeMuNDREvH8JBvo7YXmU/exec',
         report: 'https://script.google.com/macros/s/AKfycbwkvk8tJkn8rY4Kf6WnBUFRCkSHgE0nEOImLm3xdg1Sys-1SELJOZrwsgXfGSoaJdKlYw/exec',
         admin: 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec',
-        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfXMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
+        hygiene: 'https://script.google.com/macros/s/AKfycbzuFYl9VqyFXGpPNmwCyLfMWondW9S1jhjU4td0Iw3Atj5t2jjJ7P7-WJsZiPZaj6D/exec'
       },
       stores: {
         'S001': { name: '三ツ目珈琲', theme: 'green', logo: '' }
@@ -434,6 +434,30 @@ var ShopConfig = (function () {
     try { localStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify({ name: name || '', admin: !!admin, at: Date.now() })); } catch (e) { }
   }
 
+  // メニューの端末キャッシュ（localStorage、2026-12-20 改善）：
+  // 戻る・開き直しのたびに getPortal（GAS）の応答を待つとメニューが遅いので、
+  // 前回の getPortal 結果（グループ・レベル）を事業者キーごとに保存し、
+  // 開いた直後にまずキャッシュで描いてから、裏で取り直して差があれば描き直す。
+  // 表示だけのキャッシュで、アクセス判定の正は従来通り各画面・各GAS（サーバ側）。
+  const PORTAL_CACHE_KEY = 'tenchoPortalCacheV1';
+  function readPortalCache(){
+    try {
+      const o = JSON.parse(localStorage.getItem(PORTAL_CACHE_KEY) || 'null');
+      if (!o || !o.groups || !o.groups.length) return null;
+      if (window.ShopConfig && o.shop && o.shop !== ShopConfig.key) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function writePortalCache(data){
+    try {
+      localStorage.setItem(PORTAL_CACHE_KEY, JSON.stringify({
+        shop: (window.ShopConfig && ShopConfig.key) || '',
+        groups: data.groups || [], level: (typeof data.level === 'number') ? data.level : 0,
+        at: Date.now()
+      }));
+    } catch (e) { }
+  }
+
   // getPortal：本人のレベルと、見えるメニュー（グループ組み立て済み）を取る。
   // 失敗・タイムアウト（15秒）は null を返し、呼び出し側がフォールバックする。
   function callGetPortal(idToken){
@@ -505,7 +529,7 @@ var ShopConfig = (function () {
       d.textContent = '✕ はこちら ↗';
       d.style.cssText = 'position:fixed;top:64px;right:10px;z-index:1001;background:#fff;color:#b00020;border:2px solid #b00020;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35)';
       document.body.appendChild(d);
-    }
+          }
   }
 
   // 下の階層に残っていたスプラッシュが再び見えたとき（例: タイムカードを
@@ -529,6 +553,13 @@ var ShopConfig = (function () {
     // 端末キャッシュがあれば、前回の名前であいさつをまず描く（この後の最新情報で上書きされる）
     const cache0 = readAdminCache();
     if (cache0) paintGreeting(cache0.name);
+    // メニューのキャッシュがあれば先に描く（スプラッシュ中は下に隠れる）。
+    // getPortal が返ったら差分がある時だけ描き直す（下の本体処理）。
+    const portalCache0 = readPortalCache();
+    let renderedFromCache = false;
+    if (portalCache0) {
+      try { renderPortal({ groups: portalCache0.groups, level: portalCache0.level }); renderedFromCache = true; } catch (e) { }
+    }
     // スプラッシュ表示中（直URLを開いた直後）は、ロゴが出きるまでメニューを出さない。
     // バトン・ログイン済みの即時経路でも、スプラッシュ中はここで待ってから進む
     // （待たないとアニメの途中でメニューが開いてしまう。2026-12-02 本人報告）
@@ -566,7 +597,7 @@ var ShopConfig = (function () {
         // ログイン不要で開ける）で業務を止めない。
         await passSplash();
         document.documentElement.classList.remove('splash-on');
-        renderFallback();
+        if (!renderedFromCache) renderFallback();
         return;
       }
       // LIFFリンクから開かれていない（グループに貼ったURLを直接開いた等）と
@@ -602,7 +633,8 @@ var ShopConfig = (function () {
         return;
       }
       document.documentElement.classList.remove('splash-on');
-      renderFallback(); return;
+      if (!renderedFromCache) renderFallback();
+      return;
     }
     const idToken0 = liff.getIDToken() || '';
     const profileP = liff.getProfile().catch(function(){ return null; });
@@ -615,12 +647,17 @@ var ShopConfig = (function () {
       const profile = await profileP;
       const myName = (profile && profile.displayName) || (baton0 && baton0.name) || '';
       paintGreeting(myName);
-      if (!idToken) { renderFallback(); return; }
+      if (!idToken) { if (!renderedFromCache) renderFallback(); return; }
       const accessP = callAccess(idToken, myName);
       const data = await portalP;
-      // メニュー描画：取れなければスタッフ系固定ボタンへフォールバック
-      if (data && data.groups) renderPortal(data);
-      else renderFallback();
+      // メニュー描画：取れたらキャッシュを更新し、キャッシュと差がある時だけ描き直す。
+      // 取れなければ、キャッシュ表示があればそれを残し、なければ固定ボタンへ。
+      if (data && data.groups) {
+        writePortalCache(data);
+        const changed = !portalCache0 || JSON.stringify(portalCache0.groups) !== JSON.stringify(data.groups);
+        if (!renderedFromCache || changed) renderPortal(data);
+      }
+      else if (!renderedFromCache) renderFallback();
       // バトンには名前・所属と、管理権限フラグ（レベル2以上＝管理権限あり）を残す
       const acc = await accessP;
       const level = (data && typeof data.level === 'number') ? data.level : 0;
@@ -633,7 +670,7 @@ var ShopConfig = (function () {
         allowed: acc ? !!acc.allowed : null
       });
     } catch (e) {
-      renderFallback();
+      if (!renderedFromCache) renderFallback();
     }
   })();
 </script>
