@@ -1431,7 +1431,9 @@ async function loadShiftSetup(){
     }).join('');
     if (data.periods.length) {
       if (!data.periods.some(function(p){ return p.periodId === state.shiftPeriodId; })) {
-        state.shiftPeriodId = data.periods[data.periods.length - 1].periodId;
+        // 初期表示は「未確定の一番古い期間」。全部確定済みなら最新期間（2026-12-20 本人指示）
+        const openPeriods = data.periods.filter(function(p){ return p.draftStatus !== '確定'; });
+        state.shiftPeriodId = (openPeriods.length ? openPeriods[0] : data.periods[data.periods.length - 1]).periodId;
       }
       sel.value = state.shiftPeriodId;
     }
