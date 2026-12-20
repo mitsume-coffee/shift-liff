@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>管理メニュー | Mitsume Coffee</title>
+<title>管理メニュー</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -847,15 +847,8 @@ function requestedView_(){
 }
 /* 画面ごとにページタイトルを変える（2026-12-20 本人指摘：どの画面でも
    「管理画面」と出るのは分かりにくいので、メニュー名をタイトルにする）。
-   店名の付け方は従来のタイトル（「〜 | Mitsume Coffee」）と applyBranding の
-   置換ルールに合わせる：三ツ目珈琲以外は ShopConfig の店名を使う。 */
-const VIEW_TITLES = { portal:'管理メニュー', timecard:'タイムカード', reports:'報告一覧', emp:'従業員', period:'期間', store:'店舗管理', shift:'シフトを作る', perms:'メニュー設定' };
-function titleSuffix_(){
-  try {
-    var n = (window.ShopConfig && ShopConfig.get() && ShopConfig.get().name) || '';
-    return (n && n !== '三ツ目珈琲') ? n : 'Mitsume Coffee';
-  } catch (e) { return 'Mitsume Coffee'; }
-}
+   タイトルはメニュー名のみ（「｜店名」の後付けは付けない、2026-12-20 本人指示）。 */
+   const VIEW_TITLES = { portal:'管理メニュー', timecard:'タイムカード', reports:'報告一覧', emp:'従業員', period:'期間', store:'店舗管理', shift:'シフトを作る', perms:'メニュー設定' };
 function viewTitle_(view){
   if (view !== 'portal' && state.menus) {
     for (var i = 0; i < state.menus.length; i++) {
@@ -870,7 +863,7 @@ function showView(view, fromPop){
     try { history.pushState({ v: view }, ''); } catch (e) {}
   }
   state.view = view;
-  document.title = viewTitle_(view) + ' | ' + titleSuffix_();
+  document.title = viewTitle_(view);
   $('secPortal').classList.toggle('hidden', view !== 'portal');
   $('secEmp').classList.toggle('hidden', view !== 'emp');
   $('secPeriod').classList.toggle('hidden', view !== 'period');
