@@ -279,7 +279,9 @@
       <div id="tcClosing" class="closing-bar"></div>
       <div class="closing-bar">
         <button type="button" class="tool-btn" id="tcCsvBtn" onclick="downloadFreewayCsv()">フリーウェイ用CSVをダウンロード</button>
-        <span class="note">この月の実勤務の集計を、フリーウェイ給与計算の取り込み形式（Shift-JIS）で出します。締めた月が対象です。</span>
+        <span class="note">この月の実勤務の集計を、フリーウェイ給与計算の取り込み形式（Shift-JIS）で出します。締めた月が対象です。
+        <button type="button" class="tool-btn" id="tcWorkonBtn" onclick="downloadWorkonCsv()">WorkOn用CSVをダウンロード</button>
+        <span class="note">同じ集計を、WorkOn給与計算の勤怠取り込み形式（UTF-8）で出します。時間外・深夜・休日の区分と、確定シフトからの所定労働も入ります。</span>
       </div>
       <div class="card hidden" id="tcEditCard">
         <div class="emp-name" id="tcEditTitle">タイムカード修正</div>
@@ -396,6 +398,9 @@
       <label class="flabel">給与従業員番号（任意）</label>
       <input type="text" id="empPayrollNo" inputmode="numeric" placeholder="フリーウェイ給与計算の従業員番号">
       <p class="note">給与計算ソフト（フリーウェイ）側でその人に付けている従業員番号を入れてください。半角数字8桁まで。給与CSVの照合に使います（重複は保存できません）。</p>
+      <label class="flabel">WorkOnプロファイル番号（任意）</label>
+      <input type="text" id="empWorkonNo" inputmode="numeric" placeholder="WorkOnの profile number">
+      <p class="note">WorkOn側でその人に付けられている profile number を入れてください。半角数字10桁まで。WorkOn用CSVの照合に使います（重複は保存できません）。</p>
       <div class="two">
         <div><label class="flabel">固定出勤日数（任意）</label><input type="number" id="empFixedDays" inputmode="numeric" placeholder="例：20"></div>
         <div><label class="flabel">固定勤務時間（任意）</label><input type="number" id="empFixedHours" inputmode="decimal" placeholder="例：160"></div>
@@ -1154,7 +1159,8 @@ function renderEmpList(){
       (e.terminationDate ? '<span class="badge retired">退職 ' + esc(e.terminationDate) + '</span>' : '');
     const sub = (e.storeName ? '店舗: ' + esc(e.storeName) + '　' : '') +
       (e.dispOrder !== '' ? '並び順 ' + e.dispOrder + '　' : '') +
-      (e.payrollNo ? '給与番号 ' + esc(e.payrollNo) + '　' : '') +
+            (e.payrollNo ? '給与番号 ' + esc(e.payrollNo) + '　' : '') +
+      (e.workonNo ? 'WorkOn番号 ' + esc(e.workonNo) + '　' : '') +
       (((e.fixedDays !== '' && e.fixedDays !== undefined) || (e.fixedHours !== '' && e.fixedHours !== undefined))
         ? '固定 ' + (e.fixedDays !== '' && e.fixedDays !== undefined ? e.fixedDays + '日' : '') + (e.fixedHours !== '' && e.fixedHours !== undefined ? '・' + e.fixedHours + '時間' : '') + '　' : '') +
       badges;
@@ -1176,6 +1182,7 @@ function openEmpEdit(index){
   $('empDispOrder').value = e && e.dispOrder !== '' ? e.dispOrder : '';
   $('empType').value = e && e.type ? e.type : '';
   $('empPayrollNo').value = e ? (e.payrollNo || '') : '';
+  $('empWorkonNo').value = e ? (e.workonNo || '') : '';
   $('empFixedDays').value = e && e.fixedDays !== '' && e.fixedDays !== undefined ? e.fixedDays : '';
   $('empFixedHours').value = e && e.fixedHours !== '' && e.fixedHours !== undefined ? e.fixedHours : '';
   $('empRoll').value = e ? (e.roll || '') : '';
@@ -1257,6 +1264,7 @@ async function saveEmp(){
     dispOrder: $('empDispOrder').value === '' ? '' : Number($('empDispOrder').value),
     type: $('empType').value,
     payrollNo: $('empPayrollNo').value.trim(),
+    workonNo: $('empWorkonNo').value.trim(),
     fixedDays: $('empFixedDays').value === '' ? '' : Number($('empFixedDays').value),
     fixedHours: $('empFixedHours').value === '' ? '' : Number($('empFixedHours').value),
     roll: $('empRoll').value,
@@ -1267,6 +1275,7 @@ async function saveEmp(){
   };
   if (!payload.familyJ) { showMsg('姓を入れてください。'); return; }
   if (payload.payrollNo && !/^[0-9]{1,8}$/.test(payload.payrollNo)) { showMsg('給与従業員番号は半角数字8桁までで入れてください。'); return; }
+  if (payload.workonNo && !/^[0-9]{1,10}$/.test(payload.workonNo)) { showMsg('WorkOnプロファイル番号は半角数字10桁までで入れてください。'); return; }
   if (payload.fixedDays !== '' && (!isFinite(payload.fixedDays) || payload.fixedDays < 0 || payload.fixedDays > 31 || Math.floor(payload.fixedDays) !== payload.fixedDays)) { showMsg('固定出勤日数は0〜31の整数で入れてください。'); return; }
   if (payload.fixedHours !== '' && (!isFinite(payload.fixedHours) || payload.fixedHours < 0 || payload.fixedHours > 744)) { showMsg('固定勤務時間は0〜744の数値で入れてください。'); return; }
   if (!payload.defaultStore) payload.defaultStore = state.homeStoreId || 'S001';
@@ -2027,6 +2036,36 @@ async function downloadFreewayCsv(){
   } finally {
     btn.disabled = false;
     btn.textContent = 'フリーウェイ用CSVをダウンロード';
+  }
+}
+async function downloadWorkonCsv(){
+  const btn = $('tcWorkonBtn');
+  if (!state.tcMonth || btn.disabled) return;
+  if (!state.closingStoreId) { showMsg('店舗を選んでからダウンロードしてください。'); return; }
+  const end = monthEndOf_(state.tcMonth);
+  const closed = state.closedThrough && end <= state.closedThrough;
+  if (!closed && !confirm(state.tcMonth.replace('-', '年') + '月はまだ締められていません。\n数字が変わる可能性がありますが、このままCSVを出しますか？')) return;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>作成中…';
+  try {
+    const data = await callApi('getWorkonCsv', { payload: JSON.stringify({ month: state.tcMonth, storeId: state.closingStoreId, allowUnclosed: !closed }) });
+    const bin = atob(data.base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = data.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 10000);
+    showMsg('WorkOn用CSVを作りました（' + data.count + '名分）。', true);
+  } catch (e) {
+    showMsg('CSVの作成に失敗しました: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'WorkOn用CSVをダウンロード';
   }
 }
 let tcCurrentPeople = [];
