@@ -1608,7 +1608,7 @@ async function saveShiftData_(statusWanted){
   } catch (e) {
     // 通信が失敗してもサーバー側では保存が完了していることがある（2026-12-23、確定の応答だけ届かなかった事故）。
     // 状態を取り直して、送った件数と状態が一致していれば「できていました」として扱う。
-    const landed = await checkShiftLanded_(statusWanted, rows.length).catch(function(){ return ''; });
+    const landed = await checkShiftLanded_(statusWanted, rows).catch(function(){ return ''; });
     if (!landed) throw e;
     data = { status: landed, count: rows.length, recovered: true };
   }
@@ -1622,10 +1622,20 @@ async function saveShiftData_(statusWanted){
   const st = $('shiftStatus');
   if (st) st.innerHTML = st.innerHTML.replace(/状態：[^<]*/, '状態：' + data.status);
 }
-async function checkShiftLanded_(statusWanted, sentCount){
+async function checkShiftLanded_(statusWanted, sentRows){
   const data = await callApi('getShiftData', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId }) });
   const draft = data && data.draft;
-  if (!draft || !draft.rows || draft.rows.length !== sentCount) return '';
+  if (!draft || !draft.rows || draft.rows.length !== sentRows.length) return '';
+  // 件数だけでは「古い確定が残っているだけ」と区別できないため、中身まで照合する（2026-12-23）。
+  const normTime = function(v){ const p = String(v || '').split(':'); return p.length === 2 ? ('0' + p[0]).slice(-2) + ':' + ('0' + p[1]).slice(-2) : String(v || ''); };
+  const keyOf = function(r){ return [r.date, r.frameId || '', r.empId, normTime(r.start), normTime(r.end), r.origin || 'manual', r.lock ? '1' : ''].join('|'); };
+  const serverKeys = {};
+  draft.rows.forEach(function(r){ const k = keyOf(r); serverKeys[k] = (serverKeys[k] || 0) + 1; });
+  for (let i = 0; i < sentRows.length; i++) {
+    const k = keyOf(sentRows[i]);
+    if (!serverKeys[k]) return '';
+    serverKeys[k]--;
+  }
   if (statusWanted === '確定') return draft.status === '確定' ? '確定' : '';
   return (draft.status === '下書き' || draft.status === '確定') ? draft.status : '';
 }
