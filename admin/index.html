@@ -1602,14 +1602,32 @@ async function buildProposal(){
 }
 async function saveShiftData_(statusWanted){
   const rows = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; });
-  const data = await callApi('saveShiftData', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId, status: statusWanted, rows: rows, subsUpdatedAt: state.shiftSubsUpdatedAt }) });
+  let data = null;
+  try {
+    data = await callApi('saveShiftData', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId, status: statusWanted, rows: rows, subsUpdatedAt: state.shiftSubsUpdatedAt }) });
+  } catch (e) {
+    // 通信が失敗してもサーバー側では保存が完了していることがある（2026-12-23、確定の応答だけ届かなかった事故）。
+    // 状態を取り直して、送った件数と状態が一致していれば「できていました」として扱う。
+    const landed = await checkShiftLanded_(statusWanted, rows.length).catch(function(){ return ''; });
+    if (!landed) throw e;
+    data = { status: landed, count: rows.length, recovered: true };
+  }
   state.shiftStatus = data.status;
   state.shiftDirty = false;
   state.shiftArm = '';
   $('btnConfirmShift').textContent = '確定する';
-  showMsg('保存しました（' + data.status + '・' + data.count + '件）', true);
+  showMsg(data.recovered
+    ? '通信が不安定でしたが、' + (data.status === '確定' ? '確定' : '保存') + 'できていました（' + data.count + '件）'
+    : '保存しました（' + data.status + '・' + data.count + '件）', true);
   const st = $('shiftStatus');
   if (st) st.innerHTML = st.innerHTML.replace(/状態：[^<]*/, '状態：' + data.status);
+}
+async function checkShiftLanded_(statusWanted, sentCount){
+  const data = await callApi('getShiftData', { payload: JSON.stringify({ storeId: shiftStoreId(), periodId: state.shiftPeriodId }) });
+  const draft = data && data.draft;
+  if (!draft || !draft.rows || draft.rows.length !== sentCount) return '';
+  if (statusWanted === '確定') return draft.status === '確定' ? '確定' : '';
+  return (draft.status === '下書き' || draft.status === '確定') ? draft.status : '';
 }
 async function saveShift(){
   $('btnSaveShift').disabled = true;
