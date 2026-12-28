@@ -1,0 +1,37 @@
+/* 衛生チェック v2 — 帳票（print.css）
+   白黒印刷でも読めるよう、色だけに頼らず記号（×・※）でも区別する。
+   色は Giorno ブランドのみ（緑 #0A6B1E／黄 #FED11A／茶 #6B4226／黒 #282828／グレー #5A5A5A／白）。 */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #FFFFFF; color: #282828; font-family: 'Noto Sans JP', sans-serif; font-size: 10pt; line-height: 1.45; }
+.toolbar { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #0A6B1E; color: #FFFFFF; }
+.toolbar button { font: inherit; font-weight: 700; padding: 8px 16px; border: 0; border-radius: 8px; background: #FED11A; color: #282828; cursor: pointer; }
+.toolbar .hint { font-size: 9pt; }
+#doc { padding: 14px; }
+.muted { color: #5A5A5A; }
+
+.ph { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0A6B1E; padding-bottom: 4px; margin-bottom: 8px; }
+.ph h1 { margin: 0; font-size: 16pt; font-weight: 700; color: #0A6B1E; }
+.ph .pm { text-align: right; font-size: 9pt; }
+.ph .pm b { font-weight: 700; }
+h2 { font-size: 11pt; font-weight: 700; margin: 12px 0 4px; color: #0A6B1E; }
+
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.6pt solid #5A5A5A; padding: 2pt 4pt; vertical-align: top; }
+th { background: rgba(10, 107, 30, .08); font-weight: 700; }
+table.grid th, table.grid td { text-align: center; padding: 1pt 2pt; font-size: 8.5pt; white-space: nowrap; }
+table.grid td.day { text-align: left; }
+table.grid th:first-child, table.grid td.day { width: 4.8em; }
+table.grid tr.hol td { background: rgba(90, 90, 90, .08); }
+table.grid td.ng { font-weight: 700; color: #6B4226; }
+table.grid td.out { font-weight: 700; background: #FED11A; }
+table.plan td { white-space: pre-wrap; }
+.legend { font-size: 8.5pt; margin: 4px 0; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.review { border: 0.6pt solid #5A5A5A; padding: 4pt 6pt; margin-bottom: 4pt; white-space: pre-wrap; min-height: 2.4em; }
+.foot { margin-top: 8px; font-size: 8pt; color: #5A5A5A; }
+
+@media print {
+  .noprint { display: none !important; }
+  #doc { padding: 0; }
+  tr { break-inside: avoid; }
+  h2 { break-after: avoid; }
+}

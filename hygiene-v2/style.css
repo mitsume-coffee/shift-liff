@@ -1,0 +1,136 @@
+/* 衛生チェック v2 — 画面（style.css）
+   色は Giorno ブランドのみ：緑 #0A6B1E／黄 #FED11A／茶 #6B4226、補助 黒 #282828／グレー #5A5A5A／白。
+   薄い色は上記の透明度違いだけを使う。書体は Noto Sans JP、階層はウェイトで付ける。 */
+:root {
+  --g: #0A6B1E; --y: #FED11A; --b: #6B4226; --k: #282828; --m: #5A5A5A; --w: #FFFFFF;
+  --line: rgba(90, 90, 90, .22); --g-tint: rgba(10, 107, 30, .07); --b-tint: rgba(107, 66, 38, .10);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--w); color: var(--k); font-family: 'Noto Sans JP', sans-serif; font-weight: 400; font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--g); }
+
+header.top { position: sticky; top: 0; z-index: 20; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--g); color: var(--w); }
+header.top h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; }
+header.top .back { color: var(--w); text-decoration: none; font-size: 24px; font-weight: 700; line-height: 1; padding: 4px 8px 4px 0; }
+header.top .sync { font-size: 12px; font-weight: 500; opacity: .9; }
+
+nav.tabs { position: sticky; top: 48px; z-index: 19; display: flex; overflow-x: auto; background: var(--w); border-bottom: 1px solid var(--line); }
+nav.tabs a { flex: 1 0 auto; padding: 10px 12px; text-align: center; white-space: nowrap; text-decoration: none; color: var(--m); font-size: 14px; font-weight: 500; border-bottom: 3px solid transparent; }
+nav.tabs a.on { color: var(--g); font-weight: 700; border-bottom-color: var(--g); }
+
+#banner { background: var(--y); color: var(--k); padding: 8px 12px; font-size: 14px; font-weight: 500; display: flex; gap: 12px; align-items: center; }
+#banner[hidden] { display: none; }
+main { max-width: 960px; margin: 0 auto; padding: 12px 12px 80px; }
+
+.card { background: var(--w); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 0 0 10px; }
+.muted { color: var(--m); font-size: 14px; }
+.stale { opacity: .65; }
+h2.sec { font-size: 15px; font-weight: 700; color: var(--g); margin: 18px 2px 8px; }
+h2 { font-size: 17px; font-weight: 700; margin: 0 0 8px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--m); background: var(--w); font-weight: 500; cursor: pointer; }
+.btn.pri { background: var(--g); border-color: var(--g); color: var(--w); font-weight: 700; }
+.btn.sub { border-color: var(--line); color: var(--m); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+.badge { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--y); color: var(--k); vertical-align: middle; }
+.badge.g { background: var(--g); color: var(--w); }
+
+/* 日付バー */
+.daybar { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
+.daybar .nav { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--w); font-size: 20px; font-weight: 700; cursor: pointer; }
+.daybar .nav:disabled { opacity: .3; }
+.daybar input { height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--w); }
+.daybar .dlabel { font-weight: 700; margin-left: 4px; }
+
+/* 達成度 */
+.prog .prow { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prog .num { font-size: 26px; font-weight: 700; color: var(--g); }
+.prog .sub { color: var(--m); font-size: 14px; }
+.prog .ngc { color: var(--b); font-weight: 700; font-size: 14px; }
+.bar { height: 10px; border-radius: 5px; background: var(--g-tint); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--g); transition: width .3s; }
+.seg { display: inline-flex; border: 1px solid var(--g); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--w); color: var(--g); padding: 6px 14px; font-weight: 500; cursor: pointer; }
+.seg button.on { background: var(--g); color: var(--w); font-weight: 700; }
+
+/* リスト形式 */
+.item.is-ng { border-color: var(--b); background: var(--b-tint); }
+.ihead { display: flex; align-items: center; gap: 8px; }
+.ino { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 13px; background: var(--g-tint); color: var(--g); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.iname { flex: 1; font-weight: 700; }
+.iname small { font-weight: 400; color: var(--m); }
+.st { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.st.ok { color: var(--g); } .st.ng { color: var(--b); } .st.none { color: var(--m); font-weight: 500; }
+details { margin: 6px 0; }
+summary { color: var(--m); font-size: 14px; cursor: pointer; }
+dl.plan { margin: 6px 0 0; font-size: 14px; display: grid; grid-template-columns: 7.5em 1fr; gap: 2px 8px; }
+dl.plan dt { color: var(--m); font-weight: 500; }
+dl.plan dd { margin: 0; white-space: pre-wrap; }
+.rbtns { display: flex; gap: 8px; margin-top: 8px; }
+.rb { flex: 1; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--w); font-weight: 700; cursor: pointer; }
+.rb.ok.on { background: var(--g); border-color: var(--g); color: var(--w); }
+.rb.ng.on { background: var(--b); border-color: var(--b); color: var(--w); }
+.ngbox { margin-top: 8px; display: grid; gap: 6px; }
+.ngbox label { font-size: 14px; font-weight: 500; display: grid; gap: 2px; }
+.ngbox textarea, .form textarea, .form input, .form select { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--w); }
+.req { color: var(--b); font-size: 12px; font-weight: 700; margin-left: 4px; }
+.meta { margin-top: 6px; font-size: 12px; color: var(--m); }
+
+/* 温度入力 */
+.trow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); flex-wrap: wrap; }
+.trow:first-child { border-top: 0; }
+.trow label { flex: 1; min-width: 9em; font-weight: 500; }
+.trow label small { color: var(--m); font-weight: 400; margin-left: 4px; }
+.trow .tin { display: inline-flex; align-items: center; gap: 4px; }
+.trow input { width: 6.5em; height: 40px; text-align: right; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: var(--w); }
+.trow.out input { background: var(--y); font-weight: 700; }
+.warnchip { background: var(--y); color: var(--k); font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; }
+
+/* 対話形式 */
+.wiz { padding: 16px; }
+.wstep { color: var(--m); font-size: 13px; font-weight: 500; }
+.wkind { color: var(--g); font-size: 13px; font-weight: 700; margin-top: 4px; }
+.wname { font-size: 21px; font-weight: 700; margin: 2px 0 8px; }
+.wq { font-weight: 700; margin: 14px 0 8px; }
+.wbtns { display: flex; gap: 10px; }
+.wb { flex: 1; min-height: 64px; border-radius: 12px; border: 2px solid var(--g); background: var(--w); color: var(--g); font-size: 18px; font-weight: 700; cursor: pointer; }
+.wb.no { border-color: var(--b); color: var(--b); }
+.wb.yes.on { background: var(--g); color: var(--w); }
+.wb.no.on { background: var(--b); color: var(--w); }
+.wnav { display: flex; justify-content: space-between; margin-top: 14px; }
+.wiz.done { text-align: center; }
+
+/* 月の一覧・温度管理表 */
+.gridwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+table.grid { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+table.grid th, table.grid td { border: 1px solid var(--line); padding: 4px 6px; text-align: center; white-space: nowrap; }
+table.grid th { background: var(--g-tint); font-weight: 700; }
+table.grid .sticky { position: sticky; left: 0; background: var(--w); z-index: 1; text-align: left; }
+table.grid th.sticky { background: #FFFFFF; }
+table.grid tr.hol td.sticky { color: var(--m); }
+table.grid tr.hol td { background: rgba(90, 90, 90, .06); }
+table.grid tr.fut td { color: var(--m); }
+table.grid tr[data-act] { cursor: pointer; }
+table.grid td.ok { color: var(--g); font-weight: 700; }
+table.grid td.ng { color: var(--w); background: var(--b); font-weight: 700; }
+table.grid td.out { background: var(--y); font-weight: 700; }
+.legend { font-size: 13px; color: var(--m); display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 10px; }
+.legend b { color: var(--k); }
+table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.list th, table.list td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
+table.list th { font-weight: 700; color: var(--m); font-size: 13px; }
+
+/* 計画編集 */
+.form label { display: grid; gap: 2px; font-size: 14px; font-weight: 500; margin: 6px 0; }
+.pitem { border-left: 4px solid var(--g); }
+.pitem.crit { border-left-color: var(--b); }
+.pitem .tools { display: flex; gap: 6px; justify-content: flex-end; }
+.pitem .tools button { min-height: 32px; padding: 2px 10px; }
+.trow-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trow-edit .full { grid-column: 1 / -1; }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 90vw; background: var(--k); color: var(--w); padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 500; z-index: 50; }
+.toast[hidden] { display: none; }

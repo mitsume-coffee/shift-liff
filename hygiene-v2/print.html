@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>衛生チェック</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="print.css">
+<style id="pageStyle">@page { size: A4 landscape; margin: 10mm; }</style>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="print.js" defer></script>
+</head>
+<body>
+<div class="toolbar noprint">
+  <button id="btnPrint" type="button">印刷 / PDFに保存</button>
+  <span class="hint">PDFにするときは、印刷画面の送信先で「PDFに保存」を選んでください。</span>
+</div>
+<div id="doc"><p class="muted">読み込み中…</p></div>
+</body>
+</html>
