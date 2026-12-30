@@ -175,6 +175,36 @@
   .subs-table th.name, .subs-table td.name{position:sticky; left:0; background:var(--card); text-align:left; font-size:12px; z-index:1;}
   .subs-table td.closed{background:#eee;}
   .subs-table .sun{color:#c0392b;} .subs-table .sat{color:#2471a3;}
+
+  .strip{display:flex; gap:8px; overflow-x:auto; padding:4px 2px 10px; -webkit-overflow-scrolling:touch;}
+  .dpanel{flex:0 0 148px; border:1px solid var(--line); border-radius:12px; padding:8px; cursor:pointer; text-align:left; background:rgba(127,127,127,.04);}
+  .dpanel.sel{border-color:#b5651d; box-shadow:0 0 0 2px rgba(181,101,29,.35);}
+  .dpanel.closed{flex-basis:84px; opacity:.6;}
+  .dp-head{font-weight:700; font-size:14px; margin-bottom:2px;}
+  .dp-head.sun{color:#c0392b;}
+  .dp-head.sat{color:#35618e;}
+  .dp-closed{font-size:12px; color:#888; margin-top:8px;}
+  .daxis{position:relative; height:12px; font-size:9px; color:#999; border-bottom:1px solid var(--line);}
+  .daxis span{position:absolute; transform:translateX(-50%);}
+  .dlane{margin-top:8px;}
+  .dlane-name{font-size:10px; color:#777; margin-bottom:2px;}
+  .dtrack{position:relative; height:16px;}
+  .dplan{position:absolute; top:7px; height:2px; background:rgba(127,127,127,.45); border-radius:1px;}
+  .dbar{position:absolute; top:3px; height:10px; border-radius:5px;}
+  .dbar::before,.dbar::after{content:''; position:absolute; top:2px; width:6px; height:6px; border-radius:50%; background:inherit;}
+  .dbar::before{left:-1px;}
+  .dbar::after{right:-1px;}
+  .dbar-label{font-size:10px; font-weight:700; line-height:1.3;}
+  .dassign{cursor:pointer; margin-bottom:2px;}
+  .dtrack.empty{cursor:pointer;}
+  .dunfilled{position:absolute; right:0; top:1px; font-size:10px; color:#c0392b;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .pchip{display:inline-block; padding:6px 10px; border:1px solid var(--line); border-radius:999px; font-size:13px; cursor:pointer;}
+  .pchip.assigned{color:#fff; border-color:transparent;}
+  .pchip.mita{background:rgba(127,127,127,.08);}
+  .ai-inst{font-size:13px; margin-top:8px; text-align:left;}
+  .ai-reply{font-size:13px; color:#666; margin:2px 0 8px; text-align:left;}
+  #shiftAiText{width:100%; box-sizing:border-box; padding:10px; border:1px solid var(--line); border-radius:10px; font-size:14px;}
 </style>
 </head>
 <body>
@@ -221,10 +251,18 @@
           <button class="btn" id="btnSaveShift" onclick="saveShift()">保存する</button>
           <button class="btn btn-primary" id="btnConfirmShift" onclick="confirmShift()">確定する</button>
         </div>
-        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックした分は残ります）。各日の行をタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
+        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックした分は残ります）。日パネルをタップすると、その日の出勤可能者が下に出ます。バーや人をタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
         <div id="shiftSummary" class="emp-sub" style="line-height:1.8;"></div>
       </div>
       <div id="shiftDays"></div>
+      <div id="shiftDayDetail"></div>
+      <div class="card" id="shiftAiCard">
+        <div class="emp-name">AIに直してもらう</div>
+        <p class="note" style="text-align:left;">例：「土曜のメインは咲菜にして」「連勤が続いている人を休ませて」など、案への直しを書いてください。</p>
+        <textarea id="shiftAiText" rows="3" placeholder="AIへの指示"></textarea>
+        <div style="margin-top:8px; text-align:left;"><button class="btn" id="btnShiftAi" onclick="sendShiftAi()">AIに送る</button></div>
+        <div id="shiftAiLog"></div>
+      </div>
       <div class="card hidden" id="shiftEditCard">
         <div class="emp-name" id="shiftEditTitle"></div>
         <div id="shiftEditInfo" class="emp-sub" style="line-height:1.7;"></div>
@@ -679,13 +717,14 @@ var ShopConfig = (function () {
 <script>
 const LIFF_ID = '2012734423-NsDIKn5t';
 var API_URL = 'https://script.google.com/macros/s/AKfycbxOrvoupXydB5FA3B2M3gOLZmZRtF8wQFVMdrNEZRzue3EgJnCMppdJUyXIqJGnCxfx/exec';
+
 const state = { idToken:'', name:'', admin:null, employees:[], periods:[], settings:{}, candidates:[],
                 view:'portal', editEmp:null, editLineId:'', editPeriod:null, saving:false, map:null, marker:null,
                 tcMonth:'', tcLoaded:false, candidatesLoaded:false, candidatesLoading:false,
                 reports:[], reportsLoading:false,
                 stores:[], customerName:'', customerId:'', homeStoreId:'S001', myScope:'',
                 currentStore:'', storeSettings:{}, filterStore:'', editPeriodStore:'',
-                shiftSetup:null, shiftPeriodId:'', shiftRows:{}, shiftDirty:false, shiftStatus:'', shiftSubs:{}, shiftSubsUpdatedAt:'', shiftEdit:null, shiftArm:'',
+                shiftSetup:null, shiftPeriodId:'', shiftRows:{}, shiftDirty:false, shiftStatus:'', shiftSubs:{}, shiftSubsUpdatedAt:'', shiftEdit:null, shiftArm:'', shiftSelDate:'', shiftAiLog:[],
                 perms:{}, menus:[], menuCfg:null, menuCfgOrig:{} };
 
 function $(id){ return document.getElementById(id); }
@@ -853,7 +892,7 @@ function requestedView_(){
 /* 画面ごとにページタイトルを変える（2026-12-20 本人指摘：どの画面でも
    「管理画面」と出るのは分かりにくいので、メニュー名をタイトルにする）。
    タイトルはメニュー名のみ（「｜店名」の後付けは付けない、2026-12-20 本人指示）。 */
-   const VIEW_TITLES = { portal:'管理メニュー', timecard:'タイムカード', reports:'報告一覧', emp:'従業員', period:'期間', store:'店舗管理', shift:'シフトを作る', perms:'メニュー設定' };
+const VIEW_TITLES = { portal:'管理メニュー', timecard:'タイムカード', reports:'報告一覧', emp:'従業員', period:'期間', store:'店舗管理', shift:'シフトを作る', perms:'メニュー設定' };
 function viewTitle_(view){
   if (view !== 'portal' && state.menus) {
     for (var i = 0; i < state.menus.length; i++) {
@@ -1087,7 +1126,7 @@ function addMenuGroup(){
   if (!cfg) return;
   cfg.items.push({ kind: 'group', hid: 'H' + Date.now(), name: 'グループ' });
   renderMenuCfg();
-      }
+}
 async function saveMenuConfig(){
   if (!state.menuCfg || state.saving) return;
   setSaving(true, 'btnSaveMenuCfg', '権限を保存');
@@ -1159,7 +1198,7 @@ function renderEmpList(){
       (e.terminationDate ? '<span class="badge retired">退職 ' + esc(e.terminationDate) + '</span>' : '');
     const sub = (e.storeName ? '店舗: ' + esc(e.storeName) + '　' : '') +
       (e.dispOrder !== '' ? '並び順 ' + e.dispOrder + '　' : '') +
-            (e.payrollNo ? '給与番号 ' + esc(e.payrollNo) + '　' : '') +
+      (e.payrollNo ? '給与番号 ' + esc(e.payrollNo) + '　' : '') +
       (e.workonNo ? 'WorkOn番号 ' + esc(e.workonNo) + '　' : '') +
       (((e.fixedDays !== '' && e.fixedDays !== undefined) || (e.fixedHours !== '' && e.fixedHours !== undefined))
         ? '固定 ' + (e.fixedDays !== '' && e.fixedDays !== undefined ? e.fixedDays + '日' : '') + (e.fixedHours !== '' && e.fixedHours !== undefined ? '・' + e.fixedHours + '時間' : '') + '　' : '') +
@@ -1531,10 +1570,59 @@ function shiftAvailCount_(empId, closed){
   Object.keys(days).forEach(function(ds){ if (!closed[ds] && days[ds].state === 'ok') n++; });
   return n;
 }
+/* シフト案の日パネル表示（2026-12-30。DESIGN-SHIFT-CREATE §3.0＋同日追記の構成） */
+const EMP_COLORS_ = ['#8c5a2b', '#2e7d6b', '#35618e', '#7a4a8c', '#a03d63', '#4a7a2e', '#96700f', '#2e6b8c', '#94512a', '#5a6e46', '#6b4a7a', '#7a3b3b'];
+function empColor_(empId){
+  const emps = (state.shiftSetup && state.shiftSetup.employees) || [];
+  for (let i = 0; i < emps.length; i++) if (emps[i].id === empId) return EMP_COLORS_[i % EMP_COLORS_.length];
+  return '#666666';
+}
+function hmMin_(t){ const q = String(t || '').split(':'); return Number(q[0] || 0) * 60 + Number(q[1] || 0); }
+/* 非均一の時間軸（端は圧縮・中央が広い。§3.0）。8:00〜18:00、9時前と17時後は 0.45 倍 */
+function axisX_(min){
+  const A0 = 8 * 60, A1 = 18 * 60, B1 = 9 * 60, B2 = 17 * 60, W = 0.45;
+  const total = (B1 - A0) * W + (B2 - B1) + (A1 - B2) * W;
+  const m = Math.max(A0, Math.min(A1, min));
+  let x = 0;
+  if (m > A0) x += (Math.min(m, B1) - A0) * W;
+  if (m > B1) x += (Math.min(m, B2) - B1);
+  if (m > B2) x += (m - B2) * W;
+  return Math.round(x / total * 10000) / 100;
+}
+function periodDays_(){
+  const p = shiftPeriod_();
+  if (!p) return [];
+  const days = [];
+  const cur = new Date(p.start + 'T00:00:00');
+  const last = new Date(p.end + 'T00:00:00');
+  while (cur <= last) {
+    days.push(cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2));
+    cur.setDate(cur.getDate() + 1);
+  }
+  return days;
+}
+function planLine_(f){
+  const l = axisX_(hmMin_(f.start));
+  const w = Math.round((axisX_(hmMin_(f.end)) - l) * 100) / 100;
+  return '<span class="dplan" style="left:' + l + '%;width:' + w + '%;"></span>';
+}
+function axisHtml_(){
+  let s = '<div class="daxis">';
+  [9, 12, 15].forEach(function(h){ s += '<span style="left:' + axisX_(h * 60) + '%;">' + h + '</span>'; });
+  return s + '</div>';
+}
+function barHtml_(ds, r, f, empName){
+  const color = empColor_(r.empId);
+  const left = axisX_(hmMin_(r.start));
+  const width = Math.round((axisX_(hmMin_(r.end)) - left) * 100) / 100;
+  return '<div class="dassign" onclick="event.stopPropagation();openRowEdit(\'' + ds + '\',\'' + r.empId + '\')">' +
+    '<div class="dbar-label" style="color:' + color + ';">' + esc(r.start) + ' ' + esc(empName[r.empId] || r.empId) + (r.lock ? ' 🔒' : '') + '</div>' +
+    '<div class="dtrack">' + (f ? planLine_(f) : '') + '<span class="dbar" style="left:' + left + '%;width:' + width + '%;background:' + color + ';"></span></div></div>';
+}
 function renderShiftDays(){
   const p = shiftPeriod_();
   const box = $('shiftDays');
-  if (!p || !state.shiftSetup) { box.innerHTML = ''; $('shiftSummary').innerHTML = ''; return; }
+  if (!p || !state.shiftSetup) { box.innerHTML = ''; $('shiftSummary').innerHTML = ''; $('shiftDayDetail').innerHTML = ''; return; }
   const closed = shiftClosedDays_();
   const emps = state.shiftSetup.employees;
   const assignedCount = {};
@@ -1543,36 +1631,105 @@ function renderShiftDays(){
   const frames = state.shiftSetup.frames;
   const empName = {};
   emps.forEach(function(e){ empName[e.id] = e.surname; });
-  let html = '';
-  const cur = new Date(p.start + 'T00:00:00');
-  const last = new Date(p.end + 'T00:00:00');
-  while (cur <= last) {
-    const ds = cur.getFullYear() + '-' + ('0' + (cur.getMonth() + 1)).slice(-2) + '-' + ('0' + cur.getDate()).slice(-2);
+  const days = periodDays_();
+  if (!state.shiftSelDate || days.indexOf(state.shiftSelDate) < 0) {
+    state.shiftSelDate = days.filter(function(d){ return !closed[d]; })[0] || days[0] || '';
+  }
+  const allRows = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; });
+  let html = '<div class="strip">';
+  days.forEach(function(ds){
     const wd = wdChar_(ds);
     const label = ds.slice(5).replace('-', '/') + '（' + wd + '）';
+    const selCls = state.shiftSelDate === ds ? ' sel' : '';
     if (closed[ds]) {
-      html += '<div class="card day-closed">' + label + '　定休日</div>';
-    } else {
-      let rowsHtml = '';
-      frames.filter(function(f){ return f.weekday === wd; }).forEach(function(f){
-        const rs = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; }).filter(function(r){ return r.date === ds && r.frameId === f.id; });
-        if (!rs.length) {
-          rowsHtml += '<div class="slot-row" onclick="openSlotEdit(\'' + ds + '\',\'' + f.id + '\')"><span class="slot-frame">' + esc(f.name) + ' ' + esc(f.start) + '-' + esc(f.end) + '</span><span class="slot-who warn">⚠ まだ決まっていません</span></div>';
-        } else {
-          rs.forEach(function(r){
-            rowsHtml += '<div class="slot-row" onclick="openSlotEdit(\'' + ds + '\',\'' + f.id + '\')"><span class="slot-frame">' + esc(f.name) + '</span><span class="slot-who">' + esc(empName[r.empId] || r.empId) + ' ' + esc(r.start) + '-' + esc(r.end) + (r.lock ? ' 🔒' : '') + '</span></div>';
-          });
-        }
-      });
-      Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; }).filter(function(r){ return r.date === ds && !r.frameId; }).forEach(function(r){
-        rowsHtml += '<div class="slot-row" onclick="openRowEdit(\'' + ds + '\',\'' + r.empId + '\')"><span class="slot-frame">追加</span><span class="slot-who">' + esc(empName[r.empId] || r.empId) + ' ' + esc(r.start) + '-' + esc(r.end) + (r.lock ? ' 🔒' : '') + '</span></div>';
-      });
-      html += '<div class="card day-card"><div class="day-head">' + label + '</div>' + rowsHtml +
-        '<button class="btn btn-mini" onclick="openAddEdit(\'' + ds + '\')">＋ 人を追加</button></div>';
+      html += '<div class="dpanel closed' + selCls + '" data-date="' + ds + '" onclick="selectShiftDay(\'' + ds + '\')"><div class="dp-head">' + label + '</div><div class="dp-closed">定休日</div></div>';
+      return;
     }
-    cur.setDate(cur.getDate() + 1);
-  }
+    let lanes = '';
+    frames.filter(function(f){ return f.weekday === wd; }).sort(function(a, b){ return hmMin_(a.start) - hmMin_(b.start); }).forEach(function(f){
+      const rs = allRows.filter(function(r){ return r.date === ds && r.frameId === f.id; });
+      lanes += '<div class="dlane"><div class="dlane-name">' + esc(f.name) + ' ' + esc(f.start) + '-' + esc(f.end) + '</div>';
+      if (!rs.length) {
+        lanes += '<div class="dtrack empty" onclick="event.stopPropagation();openSlotEdit(\'' + ds + '\',\'' + f.id + '\')">' + planLine_(f) + '<span class="dunfilled">未充足</span></div>';
+      } else {
+        rs.forEach(function(r){ lanes += barHtml_(ds, r, f, empName); });
+      }
+      lanes += '</div>';
+    });
+    const extras = allRows.filter(function(r){ return r.date === ds && !r.frameId; });
+    if (extras.length) {
+      lanes += '<div class="dlane"><div class="dlane-name">追加</div>';
+      extras.forEach(function(r){ lanes += barHtml_(ds, r, null, empName); });
+      lanes += '</div>';
+    }
+    html += '<div class="dpanel' + selCls + '" data-date="' + ds + '" onclick="selectShiftDay(\'' + ds + '\')"><div class="dp-head ' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + label + '</div>' + axisHtml_() + lanes + '</div>';
+  });
+  html += '</div>';
   box.innerHTML = html;
+  renderShiftDayDetail();
+}
+function selectShiftDay(ds){
+  state.shiftSelDate = ds;
+  const panels = document.querySelectorAll('#shiftDays .dpanel');
+  for (let i = 0; i < panels.length; i++) panels[i].classList.toggle('sel', panels[i].getAttribute('data-date') === ds);
+  renderShiftDayDetail();
+}
+function renderShiftDayDetail(){
+  const box = $('shiftDayDetail');
+  const ds = state.shiftSelDate;
+  if (!box) return;
+  if (!ds || !state.shiftSetup) { box.innerHTML = ''; return; }
+  const closed = shiftClosedDays_();
+  const emps = state.shiftSetup.employees;
+  const label = ds.slice(5).replace('-', '/') + '（' + wdChar_(ds) + '）';
+  if (closed[ds]) {
+    box.innerHTML = '<div class="card"><div class="emp-name">' + label + '</div><div class="emp-sub">定休日です</div></div>';
+    return;
+  }
+  const rows = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; }).filter(function(r){ return r.date === ds; });
+  const assignedTo = {};
+  rows.forEach(function(r){ assignedTo[r.empId] = r; });
+  const frames = state.shiftSetup.frames.filter(function(f){ return f.weekday === wdChar_(ds); });
+  const unfilled = frames.filter(function(f){ return !rows.some(function(r){ return r.frameId === f.id; }); });
+  let html = '<div class="card"><div class="emp-name">' + label + ' の出勤可能者</div>';
+  if (unfilled.length) html += '<div class="emp-sub" style="color:#c0392b;">⚠ 未充足：' + unfilled.map(function(f){ return esc(f.name); }).join('・') + '</div>';
+  const avail = [], mita = [], off = [], none = [];
+  emps.forEach(function(e){
+    const s = (state.shiftSubs[e.id] || {})[ds];
+    if (s && s.state === 'ok') avail.push(e);
+    else if (s && s.state === 'off') off.push(e);
+    else if (Object.keys(state.shiftSubs[e.id] || {}).length) mita.push(e);
+    else none.push(e);
+  });
+  function chip(e){
+    const s = (state.shiftSubs[e.id] || {})[ds];
+    const r = assignedTo[e.id];
+    if (r) return '<span class="pchip assigned" style="background:' + empColor_(e.id) + ';" onclick="openRowEdit(\'' + ds + '\',\'' + e.id + '\')">' + esc(e.surname) + ' ' + esc(r.start) + '-' + esc(r.end) + (r.lock ? ' 🔒' : '') + '</span>';
+    return '<span class="pchip" onclick="openShiftEditor_(\'' + ds + '\',\'\',\'' + e.id + '\',null)">' + esc(e.surname) + ' ' + esc(s.start) + '-' + esc(s.end) + '</span>';
+  }
+  html += '<div class="chips">' + (avail.length ? avail.map(chip).join('') : '<span class="emp-sub">出勤可の提出はありません</span>') + '</div>';
+  if (mita.length) html += '<div class="emp-sub" style="margin-top:8px;">未定（代打候補）：</div><div class="chips">' + mita.map(function(e){ return '<span class="pchip mita" onclick="openShiftEditor_(\'' + ds + '\',\'\',\'' + e.id + '\',null)">' + esc(e.surname) + '</span>'; }).join('') + '</div>';
+  if (off.length) html += '<div class="emp-sub" style="margin-top:8px;">休み：' + off.map(function(e){ return esc(e.surname); }).join('・') + '</div>';
+  if (none.length) html += '<div class="emp-sub">未提出：' + none.map(function(e){ return esc(e.surname); }).join('・') + '</div>';
+  html += '<div><button class="btn btn-mini" style="margin-top:10px;" onclick="openAddEdit(\'' + ds + '\')">＋ 人を追加</button></div>';
+  html += '</div>';
+  box.innerHTML = html;
+}
+/* AI指示ボックス（試験中：モック応答。実接続は DESIGN-AI-CONSULT の段階で差し替える） */
+function sendShiftAi(){
+  const ta = $('shiftAiText');
+  const text = (ta.value || '').trim();
+  if (!text) { showMsg('AIへの指示を書いてください'); return; }
+  state.shiftAiLog.push({ text: text });
+  ta.value = '';
+  renderShiftAiLog();
+}
+function renderShiftAiLog(){
+  const box = $('shiftAiLog');
+  if (!box) return;
+  box.innerHTML = (state.shiftAiLog || []).map(function(x){
+    return '<div class="ai-inst">指示：' + esc(x.text) + '</div><div class="ai-reply">（試験中）AIはまだ接続されていません。この指示は記録しました。実際のAI接続は次の段階で有効になります。</div>';
+  }).join('');
 }
 async function buildProposal(){
   if (state.shiftDirty && state.shiftArm !== 'build') {
@@ -1937,7 +2094,7 @@ function fmtHours(min){ return (Math.round(min / 6) / 10).toString().replace(/\.
 function tcDow(dateStr){
   const names = ['日', '月', '火', '水', '木', '金', '土'];
   return names[new Date(dateStr + 'T00:00:00+09:00').getDay()];
-    }
+}
 const tcCache = {}; // '店舗|yyyy-MM' -> その月の照会データ（getTimecard の同梱分を蓄える）
 async function loadTimecard(){
   if (state.tcLoading) return;
@@ -2066,6 +2223,7 @@ async function downloadFreewayCsv(){
     btn.textContent = 'フリーウェイ用CSVをダウンロード';
   }
 }
+
 async function downloadWorkonCsv(){
   const btn = $('tcWorkonBtn');
   if (!state.tcMonth || btn.disabled) return;
