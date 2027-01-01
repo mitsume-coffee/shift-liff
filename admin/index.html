@@ -176,10 +176,12 @@
   .subs-table td.closed{background:#eee;}
   .subs-table .sun{color:#c0392b;} .subs-table .sat{color:#2471a3;}
 
-  .strip{display:flex; gap:8px; overflow-x:auto; padding:4px 2px 10px; -webkit-overflow-scrolling:touch;}
-  .dpanel{flex:0 0 148px; border:1px solid var(--line); border-radius:12px; padding:8px; cursor:pointer; text-align:left; background:rgba(127,127,127,.04);}
-  .dpanel.sel{border-color:#b5651d; box-shadow:0 0 0 2px rgba(181,101,29,.35);}
-  .dpanel.closed{flex-basis:84px; opacity:.6;}
+  .wk{margin-bottom:12px;}
+  .wk-label{font-size:12px; color:var(--muted); margin:0 0 4px 2px; text-align:left;}
+  .wkrow{display:flex; gap:4px; overflow-x:auto; padding:2px 2px 8px; -webkit-overflow-scrolling:touch;}
+  .wcell{flex:0 0 118px; border:1px solid var(--line); border-radius:10px; padding:5px 6px 7px; cursor:pointer; text-align:left; background:rgba(127,127,127,.04);}
+  .wcell.sel{border-color:#b5651d; box-shadow:0 0 0 2px rgba(181,101,29,.35);}
+  .wcell.closed{flex-basis:64px; opacity:.6;}
   .dp-head{font-weight:700; font-size:14px; margin-bottom:2px;}
   .dp-head.sun{color:#c0392b;}
   .dp-head.sat{color:#35618e;}
@@ -251,7 +253,7 @@
           <button class="btn" id="btnSaveShift" onclick="saveShift()">保存する</button>
           <button class="btn btn-primary" id="btnConfirmShift" onclick="confirmShift()">確定する</button>
         </div>
-        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックした分は残ります）。日パネルをタップすると、その日の出勤可能者が下に出ます。バーや人をタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
+        <p class="note" style="text-align:left;">「案を作る」は提出データから案を計算します（ロックした分は残ります）。日をタップすると、その日の出勤可能者が下に出ます。バーや人をタップすると直せます。作った案は「保存する」を押すまで残りません。</p>
         <div id="shiftSummary" class="emp-sub" style="line-height:1.8;"></div>
       </div>
       <div id="shiftDays"></div>
@@ -1570,7 +1572,7 @@ function shiftAvailCount_(empId, closed){
   Object.keys(days).forEach(function(ds){ if (!closed[ds] && days[ds].state === 'ok') n++; });
   return n;
 }
-/* シフト案の日パネル表示（2026-12-30。DESIGN-SHIFT-CREATE §3.0＋同日追記の構成） */
+/* シフト案の週グリッド表示（カレンダーアプリの週表示と同じ形。2026-12-30実装→2027-01-01 本人確認で週グリッドに作り替え。DESIGN-SHIFT-CREATE §3.0＋追記） */
 const EMP_COLORS_ = ['#8c5a2b', '#2e7d6b', '#35618e', '#7a4a8c', '#a03d63', '#4a7a2e', '#96700f', '#2e6b8c', '#94512a', '#5a6e46', '#6b4a7a', '#7a3b3b'];
 function empColor_(empId){
   const emps = (state.shiftSetup && state.shiftSetup.employees) || [];
@@ -1636,13 +1638,12 @@ function renderShiftDays(){
     state.shiftSelDate = days.filter(function(d){ return !closed[d]; })[0] || days[0] || '';
   }
   const allRows = Object.keys(state.shiftRows).map(function(k){ return state.shiftRows[k]; });
-  let html = '<div class="strip">';
-  days.forEach(function(ds){
+  const cellHtml = function(ds){
     const wd = wdChar_(ds);
     const label = ds.slice(5).replace('-', '/') + '（' + wd + '）';
     const selCls = state.shiftSelDate === ds ? ' sel' : '';
     if (closed[ds]) {
-      html += '<div class="dpanel closed' + selCls + '" data-date="' + ds + '" onclick="selectShiftDay(\'' + ds + '\')"><div class="dp-head">' + label + '</div><div class="dp-closed">定休日</div></div>';
+      cellOut[ds] = '<div class="wcell closed' + selCls + '" data-date="' + ds + '" onclick="selectShiftDay(\'' + ds + '\')"><div class="dp-head">' + label + '</div><div class="dp-closed">定休日</div></div>';
       return;
     }
     let lanes = '';
@@ -1662,15 +1663,22 @@ function renderShiftDays(){
       extras.forEach(function(r){ lanes += barHtml_(ds, r, null, empName); });
       lanes += '</div>';
     }
-    html += '<div class="dpanel' + selCls + '" data-date="' + ds + '" onclick="selectShiftDay(\'' + ds + '\')"><div class="dp-head ' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + label + '</div>' + axisHtml_() + lanes + '</div>';
-  });
-  html += '</div>';
+    cellOut[ds] = '<div class="wcell' + selCls + '" data-date="' + ds + '" onclick="selectShiftDay(\'' + ds + '\')"><div class="dp-head ' + (wd === '日' ? 'sun' : wd === '土' ? 'sat' : '') + '">' + label + '</div>' + axisHtml_() + lanes + '</div>';
+  };
+  const cellOut = {};
+  days.forEach(function(ds){ cellHtml(ds); });
+  let html = '';
+  for (let i = 0; i < days.length; i += 7) {
+    const chunk = days.slice(i, i + 7);
+    const wkLabel = chunk[0].slice(5).replace('-', '/') + '〜' + chunk[chunk.length - 1].slice(5).replace('-', '/');
+    html += '<div class="wk"><div class="wk-label">' + wkLabel + '</div><div class="wkrow">' + chunk.map(function(ds){ return cellOut[ds]; }).join('') + '</div></div>';
+  }
   box.innerHTML = html;
   renderShiftDayDetail();
 }
 function selectShiftDay(ds){
   state.shiftSelDate = ds;
-  const panels = document.querySelectorAll('#shiftDays .dpanel');
+  const panels = document.querySelectorAll('#shiftDays .wcell');
   for (let i = 0; i < panels.length; i++) panels[i].classList.toggle('sel', panels[i].getAttribute('data-date') === ds);
   renderShiftDayDetail();
 }
