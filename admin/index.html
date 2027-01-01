@@ -1572,7 +1572,7 @@ function shiftAvailCount_(empId, closed){
   Object.keys(days).forEach(function(ds){ if (!closed[ds] && days[ds].state === 'ok') n++; });
   return n;
 }
-/* シフト案の週グリッド表示（カレンダーアプリの週表示と同じ形。2026-12-30実装→2027-01-01 本人確認で週グリッドに作り替え。DESIGN-SHIFT-CREATE §3.0＋追記） */
+/* シフト案の表示（カレンダーアプリのセル様式。1期間＝1段に全日を並べる。2026-12-30実装→2027-01-01 本人確認でこの形に確定。DESIGN-SHIFT-CREATE §3.0＋追記） */
 const EMP_COLORS_ = ['#8c5a2b', '#2e7d6b', '#35618e', '#7a4a8c', '#a03d63', '#4a7a2e', '#96700f', '#2e6b8c', '#94512a', '#5a6e46', '#6b4a7a', '#7a3b3b'];
 function empColor_(empId){
   const emps = (state.shiftSetup && state.shiftSetup.employees) || [];
@@ -1667,13 +1667,8 @@ function renderShiftDays(){
   };
   const cellOut = {};
   days.forEach(function(ds){ cellHtml(ds); });
-  let html = '';
-  for (let i = 0; i < days.length; i += 7) {
-    const chunk = days.slice(i, i + 7);
-    const wkLabel = chunk[0].slice(5).replace('-', '/') + '〜' + chunk[chunk.length - 1].slice(5).replace('-', '/');
-    html += '<div class="wk"><div class="wk-label">' + wkLabel + '</div><div class="wkrow">' + chunk.map(function(ds){ return cellOut[ds]; }).join('') + '</div></div>';
-  }
-  box.innerHTML = html;
+  const wkLabel = p.label || (days[0].slice(5).replace('-', '/') + '〜' + days[days.length - 1].slice(5).replace('-', '/'));
+  box.innerHTML = '<div class="wk"><div class="wk-label">' + esc(wkLabel) + '</div><div class="wkrow">' + days.map(function(ds){ return cellOut[ds]; }).join('') + '</div></div>';
   renderShiftDayDetail();
 }
 function selectShiftDay(ds){
